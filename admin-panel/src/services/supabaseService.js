@@ -75,6 +75,7 @@ export async function deleteUserAccount(userId) {
   }
 }
 
+// The fetch functions below return null when the table could not be read. An empty list means it is empty.
 // ── Fetch Registered User Profiles Live from Supabase ────────────────────────
 export async function fetchSupabaseProfiles() {
   try {
@@ -96,7 +97,7 @@ export async function fetchSupabaseProfiles() {
   } catch (e) {
     console.warn('[Supabase] fetchProfiles error:', e)
   }
-  return []
+  return null
 }
 
 // ── Words Students Looked Up ──────────────────────────────────────────────────
@@ -140,7 +141,8 @@ export async function deleteDictionaryWord(d) {
 // Row security hides all data from anyone who is not an admin in the profiles table
 export async function isSupabaseAdmin() {
   const { data, error } = await supabase.rpc('is_admin')
-  return !error && data === true
+  if (error) throw new Error(error.message) // a lost connection is not the same as "not an admin"
+  return data === true
 }
 
 // ── Fetch Settings from Supabase ──────────────────────────────────────────────
@@ -194,7 +196,7 @@ export async function fetchSupabaseLicenses() {
   } catch (e) {
     console.warn('[Supabase] fetchLicenses error:', e)
   }
-  return []
+  return null
 }
 
 export async function generateSupabaseLicense(type = '1 Month', userId = null) {
@@ -254,7 +256,7 @@ export async function fetchSupabasePayments() {
   } catch (e) {
     console.warn('[Supabase] fetchPayments error:', e)
   }
-  return []
+  return null
 }
 
 export async function approveSupabasePayment(paymentId) {
@@ -278,7 +280,7 @@ export async function fetchSupabaseAnnouncements() {
   } catch (e) {
     console.warn('[Supabase] fetchAnnouncements error:', e)
   }
-  return []
+  return null
 }
 
 export async function publishSupabaseAnnouncement(title, message, version = '2.1.0') {
@@ -294,10 +296,10 @@ export async function publishSupabaseAnnouncement(title, message, version = '2.1
   try {
     const { data, error } = await supabase.from('announcements').insert([payload]).select().single()
     if (data && !error) return data
+    return { error: error?.message || 'The notice was not saved.' }
   } catch (e) {
-    console.error('[Supabase] publishAnnouncement error:', e)
+    return { error: e.message }
   }
-  return payload
 }
 
 // ── Production Announcement Ticker CRUD ─────────────────────────────────────
@@ -309,7 +311,8 @@ export async function fetchSupabaseAnnouncementBar() {
       .limit(1)
       .maybeSingle()
 
-    if (data && !error) {
+    if (error) return null // the default below is only for an empty table
+    if (data) {
       return {
         id: data.id || 'default_announcement',
         announcement_text: data.announcement_text || data.message || '',
@@ -331,6 +334,7 @@ export async function fetchSupabaseAnnouncementBar() {
     }
   } catch (e) {
     console.warn('[Supabase] fetchAnnouncementBar error:', e)
+    return null
   }
 
   return {

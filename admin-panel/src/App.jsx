@@ -1,14 +1,17 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   BarChart2, Check, Copy, CreditCard, Key, Languages, LogOut, Megaphone, MoreHorizontal,
   RefreshCw, Settings, Trash2, Users
 } from 'lucide-react'
 
 import Brand from './Brand'
-import Modal from './Modal'
 import DictionaryEditor from './DictionaryEditor'
 import { Urdu } from './Urdu'
-import { contrast, readableOn } from './utils/contrast'
+import { useSections } from './useSections'
+import {
+  BarPreview, ColorField, ConfirmDialog, Email, ErrorNote, LoadProblem, Paged, PaymentFacts, ReviewDialog,
+  SaveMessage, SelectField, Status, TextField, Waiting, WeekChart, plainError, rupees
+} from './parts'
 import {
   fetchSupabaseSettings, updateSupabaseSettings,
   fetchSupabaseLicenses, generateSupabaseLicense,
@@ -55,71 +58,94 @@ function buildTrend(payments, daily) {
   })
 }
 
+const SECTION_IDS = SECTIONS.map(s => s.id)
+
+// null means "not loaded yet", which must never look like "there is nothing"
+const NOTHING_LOADED = { settings: null, licenses: null, payments: null, announcements: null, users: null, bar: null, lookups: null }
+
+// Supabase keeps the session in the browser. If it is still there, only the connection failed.
+const hasSavedSession = () => {
+  try {
+    return Object.keys(localStorage).some(key => /^sb-.*-auth-token$/.test(key))
+  } catch {
+    return false
+  }
+}
+
+const PUBLIC_VERSION = '2.1.0'
+
 export default function App() {
-  const [authenticated, setAuthenticated] = useState(false)
+  const [auth, setAuth] = useState('checking') // 'checking' | 'out' | 'offline' | 'in'
   const [currentUser, setCurrentUser] = useState(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
+  const [signingIn, setSigningIn] = useState(false)
 
-  const [activeTab, setActiveTab] = useState('analytics')
+  // overlay = the More menu, the payment review or a question. Only one is open at a time.
+  const { section: activeTab, openSection, overlay, openOverlay, updateOverlay, closeOverlay } = useSections(SECTION_IDS)
+
+  const [data, setData] = useState(NOTHING_LOADED)
+  const [failed, setFailed] = useState([]) // names in data that did not load the last time
   const [loading, setLoading] = useState(false)
+  const loadRef = useRef(0)
+
+  // What is typed but not saved. A refresh does not touch it.
+  const [settingsDraft, setSettings] = useState(null)
+  const [barDraft, setAnnBar] = useState(null)
+  const settings = settingsDraft || data.settings
+  const annBar = barDraft || data.bar
+
+  const [busy, setBusy] = useState('') // the form that is being saved
   const [copiedKey, setCopiedKey] = useState(null)
-  const [saveStatus, setSaveStatus] = useState('')
   const [userSearch, setUserSearch] = useState('')
-
-  const [usersList, setUsersList] = useState([])
-  const [lookups, setLookups] = useState({ error: '', recent: [], total: 0, daily: {}, top: [] })
-  const [licenses, setLicenses] = useState([])
-  const [payments, setPayments] = useState([])
-  const [announcements, setAnnouncements] = useState([])
-  const [settings, setSettings] = useState({
-    jazzCashNumber: '0300-1234567',
-    jazzCashTitle: 'Awais Alam',
-    easyPaisaNumber: '0300-1234567',
-    easyPaisaTitle: 'Awais Alam',
-    subscriptionFee: 500
-  })
-
-  const [review, setReview] = useState(null)
-  const [keyError, setKeyError] = useState('')
+  const [saveStatus, setSaveStatus] = useState('')
   const [saveError, setSaveError] = useState('')
+  const [keyError, setKeyError] = useState('')
   const [annBarError, setAnnBarError] = useState('')
-  const [moreOpen, setMoreOpen] = useState(false)
+  const [annBarSaveMsg, setAnnBarSaveMsg] = useState('')
+  const [noticeError, setNoticeError] = useState('')
+  const [toast, setToast] = useState('')
 
   const [keyType, setKeyType] = useState('1 Month')
   const [annTitle, setAnnTitle] = useState('')
   const [annMessage, setAnnMessage] = useState('')
-  const [annVersion, setAnnVersion] = useState('2.1.0')
-
-  const [annBar, setAnnBar] = useState({
-    id: 'default_announcement',
-    message: '🎉 Welcome to Leselampe! Read German books & tap any word for instant translations.',
-    is_active: true,
-    background_color: '#d97706',
-    text_color: '#ffffff',
-    link_url: '',
-    is_scrolling: false
-  })
-  const [annBarSaveMsg, setAnnBarSaveMsg] = useState('')
 
   useEffect(() => {
     checkSession()
   }, [])
 
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(''), 4000)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  // A message about one section must not cover the next one
+  useEffect(() => { setToast('') }, [activeTab])
+
   const checkSession = async () => {
+    setAuth('checking')
     const user = await getSupabaseUser()
-    if (user && await isSupabaseAdmin()) {
-      setCurrentUser(user)
-      setAuthenticated(true)
-      fetchAllData()
+    try {
+      if (user && await isSupabaseAdmin()) {
+        setCurrentUser(user)
+        setAuth('in')
+        fetchAllData()
+        return
+      }
+    } catch {
+      setAuth('offline')
+      return
     }
+    setAuth(!user && hasSavedSession() ? 'offline' : 'out')
   }
 
   const fetchAllData = async () => {
+    const load = ++loadRef.current
     setLoading(true)
 
-    const [supSet, supLic, supPay, supAnn, supPro, supBar, words] = await Promise.all([
+    const [settings, licenses, payments, announcements, users, bar, words] = await Promise.all([
       fetchSupabaseSettings(),
       fetchSupabaseLicenses(),
       fetchSupabasePayments(),
@@ -128,28 +154,29 @@ export default function App() {
       fetchSupabaseAnnouncementBar(),
       fetchWordLookups()
     ])
+    if (load !== loadRef.current) return // a newer refresh or a sign-out came in between
 
-    if (supSet) setSettings(supSet)
-    if (supLic) setLicenses(supLic)
-    if (supPay) setPayments(supPay)
-    if (supAnn) setAnnouncements(supAnn)
-    if (supPro) setUsersList(supPro)
-    if (supBar) setAnnBar(supBar)
-    setLookups(words)
-
+    const fresh = { settings, licenses, payments, announcements, users, bar, lookups: words.error ? null : words }
+    const names = Object.keys(fresh)
+    // What failed keeps its last known content on screen
+    setData(old => Object.fromEntries(names.map(name => [name, fresh[name] ?? old[name]])))
+    setFailed(names.filter(name => fresh[name] === null))
     setLoading(false)
   }
 
   const handleSaveAnnouncementBar = async (e) => {
     e.preventDefault()
-    setAnnBarSaveMsg('Saving…')
+    setAnnBarSaveMsg('')
     setAnnBarError('')
-    const res = await updateSupabaseAnnouncementBar(annBar)
+    setBusy('bar')
+    const res = await updateSupabaseAnnouncementBar(annBar).catch(err => ({ error: err.message }))
+    setBusy('')
     if (res.success) {
+      setData(old => ({ ...old, bar: annBar }))
+      setAnnBar(null)
       setAnnBarSaveMsg('Announcement saved')
       setTimeout(() => setAnnBarSaveMsg(''), 4000)
     } else {
-      setAnnBarSaveMsg('')
       setAnnBarError(res.error || 'Check your internet and try again.')
     }
   }
@@ -157,101 +184,156 @@ export default function App() {
   const handleLogin = async (e) => {
     e.preventDefault()
     setAuthError('')
+    setSigningIn(true)
+    try {
+      const res = await supabaseAdminLogin(email, password)
+      if (!res.success) {
+        setAuthError(plainError(res.error || 'Wrong email or password.'))
+        return
+      }
 
-    const res = await supabaseAdminLogin(email, password)
-    if (!res.success) {
-      setAuthError(res.error || 'Wrong email or password.')
-      return
+      // Only accounts with role "admin" in the profiles table may open the panel
+      if (!(await isSupabaseAdmin())) {
+        await supabaseAdminLogout()
+        setAuthError('This account is not an admin.')
+        return
+      }
+
+      setCurrentUser(res.user)
+      setAuth('in')
+      setPassword('')
+      fetchAllData()
+    } catch (err) {
+      setAuthError(plainError(err.message))
+    } finally {
+      setSigningIn(false)
     }
-
-    // Only accounts with role "admin" in the profiles table may open the panel
-    if (!(await isSupabaseAdmin())) {
-      await supabaseAdminLogout()
-      setAuthError('This account is not an admin.')
-      return
-    }
-
-    setCurrentUser(res.user)
-    setAuthenticated(true)
-    setPassword('')
-    fetchAllData()
   }
 
   const handleLogout = async () => {
+    closeOverlay()
     await supabaseAdminLogout()
-    setAuthenticated(false)
+    loadRef.current++
+    setLoading(false)
+    setAuth('out')
     setCurrentUser(null)
+    setData(NOTHING_LOADED)
+    setFailed([])
+    setSettings(null)
+    setAnnBar(null)
   }
 
   const handleGenerateKey = async () => {
     setKeyError('')
+    setBusy('key')
     const newLic = await generateSupabaseLicense(keyType)
+    setBusy('')
     if (newLic.error) {
-      setKeyError(`The key was not created: ${newLic.error}`)
+      setKeyError(`The key was not created: ${plainError(newLic.error)}`)
       return
     }
-    setLicenses(prev => [newLic, ...prev])
-    setCopiedKey(newLic.key)
-    setTimeout(() => setCopiedKey(null), 3000)
+    setData(old => ({ ...old, licenses: [newLic, ...(old.licenses || [])] }))
+    setToast(`Key created: ${newLic.key}`)
   }
 
-  // review = { payment, running, key, error }: the payment that is open in the dialog
   const handleApprovePayment = async () => {
-    const { payment } = review
-    setReview({ payment, running: true })
-    const result = await approveSupabasePayment(payment.id)
-    setReview({ payment, key: result.key, error: result.success ? '' : result.error || 'The payment was not approved. Try again.' })
+    const { id, payment } = overlay
+    updateOverlay(id, { running: true, error: '' })
+    const result = await approveSupabasePayment(payment.id).catch(err => ({ error: err.message }))
+    updateOverlay(id, {
+      running: false,
+      key: result.key,
+      error: result.success ? '' : result.error || 'The payment was not approved. Try again.'
+    })
     fetchAllData()
   }
 
+  // Runs what the question was about. run() gives '' or what went wrong.
+  const handleConfirm = async () => {
+    const { id, run, done } = overlay
+    updateOverlay(id, { running: true, error: '' })
+    const error = await run().catch(err => err.message)
+    if (error) {
+      updateOverlay(id, { running: false, error })
+    } else {
+      closeOverlay(id)
+      setToast(done)
+    }
+  }
+
+  const askToDelete = (question) => openOverlay({ type: 'confirm', action: 'Delete', ...question })
+
+  const handleDeleteUser = (userId, userEmail) => askToDelete({
+    title: 'Delete this account?',
+    text: `${userEmail} can no longer sign in. This cannot be undone.`,
+    done: `Deleted ${userEmail}`,
+    run: async () => {
+      const res = await deleteUserAccount(userId)
+      if (!res.success) return res.error || 'Try again.'
+      setData(old => ({ ...old, users: old.users.filter(u => u.id !== userId) }))
+      return ''
+    }
+  })
+
   const handleSaveSettings = async (e) => {
     e.preventDefault()
-    const error = await updateSupabaseSettings(settings)
+    setSaveError('')
+    setSaveStatus('')
+    setBusy('settings')
+    const error = await updateSupabaseSettings(settings).catch(err => err.message)
+    setBusy('')
     setSaveError(error)
-    setSaveStatus(error ? '' : 'Settings saved')
-    setTimeout(() => setSaveStatus(''), 3000)
+    if (error) return
+    setData(old => ({ ...old, settings }))
+    setSettings(null)
+    setSaveStatus('Settings saved')
+    setTimeout(() => setSaveStatus(''), 4000)
   }
 
   const handlePublishAnnouncement = async (e) => {
     e.preventDefault()
     if (!annTitle.trim() || !annMessage.trim()) return
 
-    const published = await publishSupabaseAnnouncement(annTitle, annMessage, annVersion)
-    setAnnouncements(prev => [published, ...prev])
+    setNoticeError('')
+    setBusy('notice')
+    const published = await publishSupabaseAnnouncement(annTitle, annMessage, PUBLIC_VERSION)
+    setBusy('')
+    if (published.error) {
+      setNoticeError(published.error)
+      return
+    }
+    setData(old => ({ ...old, announcements: [published, ...(old.announcements || [])] }))
     setAnnTitle('')
     setAnnMessage('')
   }
 
-  const handleCopyKey = (keyText) => {
-    navigator.clipboard.writeText(keyText)
+  const handleCopyKey = async (keyText) => {
+    try {
+      await navigator.clipboard.writeText(keyText)
+    } catch {
+      setToast('Copying is blocked here. Press and hold the key to copy it.')
+      return
+    }
     setCopiedKey(keyText)
     setTimeout(() => setCopiedKey(null), 2500)
   }
 
-  const handleDeleteUser = async (userId, userEmail) => {
-    if (window.confirm(`Delete the account ${userEmail}? This cannot be undone.`)) {
-      setLoading(true)
-      const res = await deleteUserAccount(userId)
-      if (res.success) {
-        setUsersList(prev => prev.filter(u => u.id !== userId))
-      } else {
-        alert(res.error || 'The account was not deleted. Try again.')
-      }
-      setLoading(false)
-    }
+  if (auth === 'checking') {
+    return <main className="login login-note"><Brand suffix="admin" /><Waiting>Checking your sign-in…</Waiting></main>
   }
 
-  const pendingCount = payments.filter(p => p.status === 'Pending').length
-  const totalRevenue = payments.filter(p => p.status === 'Approved').reduce((acc, p) => acc + (p.amount || 500), 0)
-  const filteredUsers = usersList.filter(u => u.email.toLowerCase().includes(userSearch.toLowerCase()))
-
-  const openSection = (id) => {
-    setActiveTab(id)
-    setMoreOpen(false)
-    window.scrollTo(0, 0)
+  if (auth === 'offline') {
+    return (
+      <main className="login login-note">
+        <Brand suffix="admin" />
+        <h1>No connection</h1>
+        <p>You are still signed in, but the server did not answer. Check your internet.</p>
+        <button type="button" className="btn btn-primary" onClick={checkSession}>Try again</button>
+      </main>
+    )
   }
 
-  if (!authenticated) {
+  if (auth === 'out') {
     return (
       <main className="login">
         <form className="form login-form" onSubmit={handleLogin}>
@@ -259,28 +341,45 @@ export default function App() {
           <h1>Sign in</h1>
           <div className="field">
             <label htmlFor="login-email">Email</label>
-            <input id="login-email" className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input id="login-email" className="input" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="login-password">Password</label>
-            <input id="login-password" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input id="login-password" className="input" type="password" required autoComplete="current-password" enterKeyHint="go" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
-          {authError && <p className="notice notice-error" role="alert">{authError}</p>}
-          <button type="submit" className="btn btn-primary btn-block">Sign in</button>
+          {authError && <ErrorNote>{authError}</ErrorNote>}
+          <button type="submit" className="btn btn-primary btn-block" disabled={signingIn}>{signingIn ? 'Signing in…' : 'Sign in'}</button>
         </form>
       </main>
     )
   }
 
-  const trend = buildTrend(payments, lookups.daily)
+  const { payments, users, licenses, announcements, lookups } = data
+  const pendingCount = (payments || []).filter(p => p.status === 'Pending').length
+  const totalRevenue = (payments || []).filter(p => p.status === 'Approved').reduce((acc, p) => acc + (p.amount || 500), 0)
+  const filteredUsers = (users || []).filter(u => u.email.toLowerCase().includes(userSearch.trim().toLowerCase()))
+  const trend = buildTrend(payments || [], lookups?.daily || {})
+  const moreOpen = overlay?.type === 'more'
   const section = SECTIONS.find(x => x.id === activeTab)
-  const barOn = annBar.enabled !== undefined ? annBar.enabled : annBar.is_active
-  const emailOf = (id) => usersList.find(u => u.id === id)?.email
+  const barOn = annBar && (annBar.enabled !== undefined ? annBar.enabled : annBar.is_active)
+  const emails = new Map((users || []).map(u => [u.id, u.email]))
+  const emailOf = (id) => emails.get(id)
   // Waiting payments first, otherwise the order of the database
-  const paymentsByNeed = [...payments].sort((a, b) => (b.status === 'Pending') - (a.status === 'Pending'))
+  const paymentsByNeed = [...(payments || [])].sort((a, b) => (b.status === 'Pending') - (a.status === 'Pending'))
+
+  const figure = (list, value) => (list ? value : '–')
+
+  // A failed or running load of one kind of data
+  const loadState = (name, what) => (
+    <>
+      {failed.includes(name) && <LoadProblem what={what} onRetry={fetchAllData} busy={loading} />}
+      {!data[name] && !failed.includes(name) && <Waiting>Loading…</Waiting>}
+    </>
+  )
 
   return (
     <div className="admin">
+      {moreOpen && <div className="nav-scrim" onClick={() => closeOverlay()} />}
       <aside className="side">
         <Brand suffix="admin" className="side-brand" />
         <nav className={`nav ${moreOpen ? 'is-open' : ''}`} aria-label="Sections">
@@ -296,7 +395,7 @@ export default function App() {
               {id === 'payments' && pendingCount > 0 && <span className="badge" aria-label={`${pendingCount} waiting`}>{pendingCount}</span>}
             </button>
           ))}
-          <button type="button" className="nav-more" aria-expanded={moreOpen} data-current={SECTIONS.indexOf(section) >= ON_BAR || undefined} onClick={() => setMoreOpen(!moreOpen)}>
+          <button type="button" className="nav-more" aria-expanded={moreOpen} data-current={SECTIONS.indexOf(section) >= ON_BAR || undefined} onClick={() => (moreOpen ? closeOverlay() : openOverlay({ type: 'more' }))}>
             <MoreHorizontal size={20} aria-hidden="true" />
             <span>More</span>
           </button>
@@ -319,100 +418,112 @@ export default function App() {
 
         {activeTab === 'analytics' && (
           <>
-            <div className={`waiting ${pendingCount > 0 ? 'has-work' : ''}`}>
+            {failed.some(name => ['payments', 'users', 'lookups', 'licenses'].includes(name)) && <LoadProblem what="Some of these numbers" onRetry={fetchAllData} busy={loading} />}
+            {payments && <div className={`waiting ${pendingCount > 0 ? 'has-work' : ''}`}>
               <p>{pendingCount > 0 ? `${pendingCount} ${pendingCount === 1 ? 'payment is' : 'payments are'} waiting for you` : 'No payments are waiting'}</p>
               {pendingCount > 0 && <button type="button" className="btn btn-primary" onClick={() => openSection('payments')}>Check payments</button>}
-            </div>
+            </div>}
 
             <dl className="figures">
-              <div><dt>Approved payments</dt><dd>Rs {totalRevenue.toLocaleString('en')}</dd></div>
-              <div><dt>Users</dt><dd>{usersList.length.toLocaleString('en')}</dd></div>
-              <div><dt>Word lookups</dt><dd>{Number(lookups.total || 0).toLocaleString('en')}</dd></div>
-              <div><dt>Activation keys</dt><dd>{licenses.length.toLocaleString('en')}</dd></div>
+              <div><dt>Approved payments</dt><dd>{figure(payments, rupees(totalRevenue))}</dd></div>
+              <div><dt>Users</dt><dd>{figure(users, users?.length.toLocaleString('en'))}</dd></div>
+              <div><dt>Word lookups</dt><dd>{figure(lookups, Number(lookups?.total || 0).toLocaleString('en'))}</dd></div>
+              <div><dt>Activation keys</dt><dd>{figure(licenses, licenses?.length.toLocaleString('en'))}</dd></div>
             </dl>
 
             <div className="charts">
-              <WeekChart title="Word lookups, last 7 days" data={trend} field="translations" />
-              <WeekChart title="Approved payments in Rs, last 7 days" data={trend} field="revenue" />
+              {lookups && <WeekChart title="Word lookups, last 7 days" data={trend} field="translations" />}
+              {payments && <WeekChart title="Approved payments in Rs, last 7 days" data={trend} field="revenue" />}
             </div>
           </>
         )}
 
         {activeTab === 'payments' && (
+          <>
+          {loadState('payments', 'Payments')}
+          <Paged items={paymentsByNeed} step={20}>{(shown) => (
           <ul className="list">
-            {payments.length === 0 && <li className="empty">No payments yet. When a learner sends a transaction ID, it appears here.</li>}
-            {paymentsByNeed.map((p) => (
+            {payments?.length === 0 && <li className="empty">No payments yet. When a learner sends a transaction ID, it appears here.</li>}
+            {shown.map((p) => (
               <li key={p.id} className="payment">
                 <div className="payment-main">
-                  <p className="payment-sum"><strong>Rs {p.amount}</strong> by {p.provider} <Status value={p.status} /></p>
+                  <p className="payment-sum"><strong>{rupees(p.amount)}</strong> by {p.provider} <Status value={p.status} /></p>
                   <PaymentFacts payment={p} email={emailOf(p.user_id)} />
                 </div>
                 {p.status === 'Pending' && (
                   <div className="payment-act">
-                    <button type="button" className="btn btn-primary" onClick={() => setReview({ payment: p })}>Check and approve</button>
+                    <button type="button" className="btn btn-primary" onClick={() => openOverlay({ type: 'review', payment: p })}>Check and approve</button>
                   </div>
                 )}
               </li>
             ))}
           </ul>
+          )}</Paged>
+          </>
         )}
 
         {activeTab === 'users' && (
           <>
+            {loadState('users', 'Users')}
             <input className="input search" type="search" aria-label="Search users by email" placeholder="Search by email" value={userSearch} onChange={(e) => setUserSearch(e.target.value)} />
+            {users && <Paged key={userSearch} items={filteredUsers} step={30}>{(shown) => (
             <table className="table">
               <thead><tr><th>Email</th><th>Role</th><th>Joined</th><th><span className="visually-hidden">Delete</span></th></tr></thead>
               <tbody>
                 {filteredUsers.length === 0 && <tr><td colSpan={4} className="soft">{userSearch ? `No email matches “${userSearch}”.` : 'No users yet.'}</td></tr>}
-                {filteredUsers.map((u) => (
+                {shown.map((u) => (
                   <tr key={u.id}>
-                    <td className="table-main">{u.email}</td>
+                    <td className="table-main"><Email>{u.email}</Email></td>
                     <td data-label="Role">{u.role === 'admin' ? <strong>Admin</strong> : 'Learner'}</td>
                     <td data-label="Joined">{u.created_at}</td>
                     <td className="table-act">
-                      <button type="button" className="icon-btn is-danger" onClick={() => handleDeleteUser(u.id, u.email)} aria-label={`Delete ${u.email}`} title="Delete account">
-                        <Trash2 size={18} aria-hidden="true" />
-                      </button>
+                      {u.id === currentUser?.id ? <span className="soft">You</span> : (
+                        <button type="button" className="icon-btn is-danger" onClick={() => handleDeleteUser(u.id, u.email)} aria-label={`Delete ${u.email}`} title="Delete account">
+                          <Trash2 size={18} aria-hidden="true" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            )}</Paged>}
           </>
         )}
 
         {activeTab === 'words' && (
           <>
-            {lookups.error && <p className="notice notice-error" role="alert">The lookups did not load: {lookups.error}</p>}
+            <section className="panel"><DictionaryEditor askToDelete={askToDelete} /></section>
+            {loadState('lookups', 'The lookups')}
 
-            <section className="panel"><DictionaryEditor /></section>
-
-            <section className="panel">
+            {lookups && <section className="panel">
               <h2>Most looked up</h2>
               {lookups.top.length === 0 && <p className="soft">No words yet.</p>}
               <ol className="top-words">
                 {lookups.top.map(t => <li key={t.word}><span className="book-text" lang="de">{t.word}</span> <span className="soft">{t.count}</span></li>)}
               </ol>
-            </section>
+            </section>}
 
-            <section className="panel">
+            {lookups && <section className="panel">
               <h2>Latest lookups</h2>
-              <p className="soft">The newest {lookups.recent.length} of {lookups.total}</p>
+              <p className="soft">{lookups.recent.length === 0 ? 'When a learner taps a word, it appears here.' : `The newest ${lookups.recent.length} of ${Number(lookups.total).toLocaleString('en')}`}</p>
+              {lookups.recent.length > 0 && <Paged items={lookups.recent} step={30}>{(shown) => (
               <table className="table">
                 <thead><tr><th>Word</th><th>Translation</th><th>Languages</th><th>Learner</th><th>Time</th></tr></thead>
                 <tbody>
-                  {lookups.recent.map(l => (
+                  {shown.map(l => (
                     <tr key={l.id}>
                       <td className="table-main book-text" lang={l.source_lang}>{l.word}</td>
                       <td data-label="Translation">{l.translation ? <Urdu text={l.translation} /> : <span className="missing">None found</span>}</td>
                       <td data-label="Languages">{langName(l.source_lang)} to {langName(l.target_lang)}</td>
-                      <td data-label="Learner">{emailOf(l.user_id) || 'Unknown'}</td>
+                      <td data-label="Learner"><span><Email>{emailOf(l.user_id) || 'Unknown'}</Email></span></td>
                       <td data-label="Time">{new Date(l.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </section>
+              )}</Paged>}
+            </section>}
           </>
         )}
 
@@ -429,14 +540,16 @@ export default function App() {
                     <option value="Lifetime">Lifetime</option>
                   </select>
                 </div>
-                <button type="button" className="btn btn-primary" onClick={handleGenerateKey}>Create key</button>
+                <button type="button" className="btn btn-primary" onClick={handleGenerateKey} disabled={busy === 'key'}>{busy === 'key' ? 'Creating…' : 'Create key'}</button>
               </div>
-              {keyError && <p className="notice notice-error" role="alert">{keyError}</p>}
+              {keyError && <ErrorNote>{keyError}</ErrorNote>}
             </section>
 
+            {loadState('licenses', 'The keys')}
+            <Paged items={licenses || []} step={30}>{(shown) => (
             <ul className="list">
-              {licenses.length === 0 && <li className="empty">No keys yet.</li>}
-              {licenses.map((lic) => (
+              {licenses?.length === 0 && <li className="empty">No keys yet. Create one above, or approve a payment.</li>}
+              {shown.map((lic) => (
                 <li key={lic.key} className="key">
                   <div>
                     <strong className="key-code">{lic.key}</strong>
@@ -449,23 +562,25 @@ export default function App() {
                 </li>
               ))}
             </ul>
+            )}</Paged>
           </>
         )}
 
-        {activeTab === 'settings' && (
+        {activeTab === 'settings' && loadState('settings', 'The settings')}
+        {activeTab === 'settings' && settings && (
           <form className="panel form" onSubmit={handleSaveSettings}>
             {(isExampleNumber(settings.jazzCashNumber) || isExampleNumber(settings.easyPaisaNumber)) && (
               <p className="notice notice-warn">0300-1234567 is only an example. Learners cannot pay until both numbers are your own.</p>
             )}
             <div className="two">
-              <TextField id="jc-number" label="JazzCash number" value={settings.jazzCashNumber} onChange={(v) => setSettings({ ...settings, jazzCashNumber: v })} />
-              <TextField id="jc-title" label="JazzCash account name" value={settings.jazzCashTitle} onChange={(v) => setSettings({ ...settings, jazzCashTitle: v })} />
-              <TextField id="ep-number" label="EasyPaisa number" value={settings.easyPaisaNumber} onChange={(v) => setSettings({ ...settings, easyPaisaNumber: v })} />
-              <TextField id="ep-title" label="EasyPaisa account name" value={settings.easyPaisaTitle} onChange={(v) => setSettings({ ...settings, easyPaisaTitle: v })} />
-              <TextField id="fee" label="Price per month in Rs" type="number" value={settings.subscriptionFee} onChange={(v) => setSettings({ ...settings, subscriptionFee: Number(v) })} />
+              <TextField id="jc-number" type="tel" autoComplete="off" required label="JazzCash number" value={settings.jazzCashNumber} onChange={(v) => setSettings({ ...settings, jazzCashNumber: v })} />
+              <TextField id="jc-title" autoComplete="off" required label="JazzCash account name" value={settings.jazzCashTitle} onChange={(v) => setSettings({ ...settings, jazzCashTitle: v })} />
+              <TextField id="ep-number" type="tel" autoComplete="off" required label="EasyPaisa number" value={settings.easyPaisaNumber} onChange={(v) => setSettings({ ...settings, easyPaisaNumber: v })} />
+              <TextField id="ep-title" autoComplete="off" required label="EasyPaisa account name" value={settings.easyPaisaTitle} onChange={(v) => setSettings({ ...settings, easyPaisaTitle: v })} />
+              <TextField id="fee" label="Price per month in Rs" type="number" inputMode="numeric" min="1" required value={settings.subscriptionFee} onChange={(v) => setSettings({ ...settings, subscriptionFee: v })} />
             </div>
             <div className="save-row">
-              <button type="submit" className="btn btn-primary">Save settings</button>
+              <button type="submit" className="btn btn-primary" disabled={busy === 'settings'}>{busy === 'settings' ? 'Saving…' : 'Save settings'}</button>
               <SaveMessage text={saveStatus} error={saveError} />
             </div>
           </form>
@@ -473,7 +588,8 @@ export default function App() {
 
         {activeTab === 'announcements' && (
           <>
-            <form className="panel form" onSubmit={handleSaveAnnouncementBar}>
+            {loadState('bar', 'The announcement')}
+            {annBar && <form className="panel form" onSubmit={handleSaveAnnouncementBar}>
               <div className="panel-head">
                 <h2>Line at the top of the website</h2>
                 <label className="check">
@@ -486,7 +602,7 @@ export default function App() {
 
               <div className="field">
                 <label htmlFor="bar-text">Text</label>
-                <textarea id="bar-text" className="input" rows={2} value={annBar.announcement_text || annBar.message || ''} onChange={(e) => setAnnBar({ ...annBar, announcement_text: e.target.value, message: e.target.value })} />
+                <textarea id="bar-text" className="input" rows={3} value={annBar.announcement_text || annBar.message || ''} onChange={(e) => setAnnBar({ ...annBar, announcement_text: e.target.value, message: e.target.value })} />
               </div>
               <TextField id="bar-link" label="Link" hint="(optional)" type="url" placeholder="https://" value={annBar.link_url || ''} onChange={(v) => setAnnBar({ ...annBar, link_url: v })} />
 
@@ -522,10 +638,10 @@ export default function App() {
               </div>
 
               <div className="save-row">
-                <button type="submit" className="btn btn-primary">Save announcement</button>
+                <button type="submit" className="btn btn-primary" disabled={busy === 'bar'}>{busy === 'bar' ? 'Saving…' : 'Save announcement'}</button>
                 <SaveMessage text={annBarSaveMsg} error={annBarError} />
               </div>
-            </form>
+            </form>}
 
             <form className="panel form" onSubmit={handlePublishAnnouncement}>
               <div>
@@ -537,9 +653,13 @@ export default function App() {
                 <label htmlFor="ann-message">Message</label>
                 <textarea id="ann-message" className="input" rows={3} value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} />
               </div>
-              <div className="save-row"><button type="submit" className="btn" disabled={!annTitle.trim() || !annMessage.trim()}>Save notice</button></div>
+              <div className="save-row">
+                <button type="submit" className="btn" disabled={!annTitle.trim() || !annMessage.trim() || busy === 'notice'}>{busy === 'notice' ? 'Saving…' : 'Save notice'}</button>
+                {noticeError && <SaveMessage error={noticeError} />}
+              </div>
+              {failed.includes('announcements') && <LoadProblem what="The notices" onRetry={fetchAllData} busy={loading} />}
               <ul className="notices">
-                {announcements.map((a) => (
+                {(announcements || []).map((a) => (
                   <li key={a.id}>
                     <strong>{a.title}</strong>
                     <p>{a.message}</p>
@@ -552,139 +672,17 @@ export default function App() {
         )}
       </main>
 
-      {review && (
+      {overlay?.type === 'review' && (
         <ReviewDialog
-          review={review} email={emailOf(review.payment.user_id)}
+          review={overlay} email={emailOf(overlay.payment.user_id)}
           onApprove={handleApprovePayment}
-          onCopy={handleCopyKey} copied={copiedKey === review.key}
-          onClose={() => setReview(null)}
+          onCopy={handleCopyKey} copied={Boolean(overlay.key) && copiedKey === overlay.key}
+          onClose={() => closeOverlay()}
         />
       )}
-    </div>
-  )
-}
+      {overlay?.type === 'confirm' && <ConfirmDialog confirm={overlay} onConfirm={handleConfirm} onClose={() => closeOverlay()} />}
 
-// One measure per chart: lookups and rupees do not share a scale.
-// The values are printed, so the chart can also be read as a list.
-function WeekChart({ title, data, field }) {
-  const max = Math.max(...data.map(d => d[field]), 1)
-  return (
-    <section className="panel week">
-      <h2>{title}</h2>
-      <ol>
-        {data.map((d, i) => (
-          <li key={i}>
-            <span className="week-value">{d[field].toLocaleString('en')}</span>
-            <span className="week-bar" style={{ height: `${Math.round((d[field] / max) * 140)}px` }} />
-            <span className="week-day">{d.day}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
-
-function Status({ value }) {
-  const [text, tone] = { Pending: ['Waiting', 'warn'], Approved: ['Approved', 'ok'] }[value] || [value, 'error']
-  return <span className={`status status-${tone}`}>{text}</span>
-}
-
-function SaveMessage({ text, error }) {
-  if (error) return <p role="alert" className="save-error">Not saved: {error.replace(/^Not saved\. /, '')}</p>
-  return <p role="status" className="save-ok">{text}</p>
-}
-
-function PaymentFacts({ payment, email }) {
-  return (
-    <dl className="facts">
-      <div><dt>Transaction ID</dt><dd>{payment.trxId}</dd></div>
-      <div><dt>Paid from</dt><dd>{payment.phone}</dd></div>
-      <div><dt>Learner</dt><dd>{email || 'Unknown'}</dd></div>
-      <div><dt>Date</dt><dd>{payment.date}</dd></div>
-      {payment.generatedKey && <div><dt>Key</dt><dd>{payment.generatedKey}</dd></div>}
-    </dl>
-  )
-}
-
-function ReviewDialog({ review, email, onApprove, onCopy, copied, onClose }) {
-  const { payment, running, key, error } = review
-  return (
-    <Modal title={key ? 'Payment approved' : 'Check this payment'} onClose={onClose}>
-      <div className="review">
-        {key ? (
-          <>
-            <p className="notice notice-ok" role="status">{email || 'The learner'} can read for 30 more days.</p>
-            <p>The key is <strong className="key-code">{key}</strong>. It is already linked to the account, so you do not have to send it.</p>
-            <div className="review-actions">
-              <button type="button" className="btn" onClick={() => onCopy(key)}>{copied ? 'Copied' : 'Copy key'}</button>
-              <button type="button" className="btn btn-primary" onClick={onClose}>Done</button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p>Look for this payment in {payment.provider}. Approve it only when all of this is right.</p>
-            <p className="review-sum">Rs {payment.amount} <span className="soft">by {payment.provider}</span></p>
-            <PaymentFacts payment={payment} email={email} />
-            {error && <p className="notice notice-error" role="alert">Not approved: {error}</p>}
-            <div className="review-actions">
-              <button type="button" className="btn" onClick={onClose}>Not now</button>
-              <button type="button" className="btn btn-primary" disabled={running} onClick={onApprove}>{running ? 'Approving…' : `Approve Rs ${payment.amount}`}</button>
-            </div>
-          </>
-        )}
-      </div>
-    </Modal>
-  )
-}
-
-function TextField({ id, label, hint, onChange, ...input }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label} {hint && <span className="hint">{hint}</span>}</label>
-      <input id={id} className="input" type="text" {...input} onChange={(e) => onChange(e.target.value)} />
-    </div>
-  )
-}
-
-function SelectField({ id, label, value, onChange, options }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-      </select>
-    </div>
-  )
-}
-
-function ColorField({ id, label, value, onChange }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <div className="color">
-        <input type="color" aria-label={`Pick: ${label}`} value={value} onChange={(e) => onChange(e.target.value)} />
-        <input id={id} className="input" type="text" value={value} onChange={(e) => onChange(e.target.value)} />
-      </div>
-    </div>
-  )
-}
-
-function BarPreview({ bar }) {
-  const background = bar.background_color || '#d97706'
-  const text = bar.text_color || '#ffffff'
-  const shown = readableOn(background, text)
-  return (
-    <div className="field">
-      <span className="field-label">Preview</span>
-      <div className="bar-preview" style={{ background, color: shown, fontSize: bar.font_size || '14px', fontWeight: bar.font_weight || '600' }}>
-        {bar.show_icon !== false && bar.icon && <span aria-hidden="true">{bar.icon}</span>}
-        <span>{bar.announcement_text || bar.message || 'Your text'}</span>
-      </div>
-      {shown !== text && (
-        <p className="notice notice-warn">
-          These two colours are hard to read together ({contrast(background, text).toFixed(1)} to 1, and 4.5 is needed), so the website shows {shown === '#000000' ? 'black' : 'white'} text. Pick a darker or lighter colour to use your own.
-        </p>
-      )}
+      {toast && <p className="toast" role="status">{toast}</p>}
     </div>
   )
 }
