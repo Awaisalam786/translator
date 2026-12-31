@@ -8,6 +8,7 @@ import Brand from './Brand'
 import DictionaryEditor from './DictionaryEditor'
 import { Urdu } from './Urdu'
 import { useSections } from './useSections'
+import { buildWordsCsv, downloadWordsCsv } from './utils/wordsCsv'
 import {
   BarPreview, ColorField, ConfirmDialog, Email, ErrorNote, LoadProblem, Paged, PaymentFacts, ReviewDialog,
   SaveMessage, SelectField, Status, TextField, Waiting, WeekChart, plainError, rupees
@@ -19,7 +20,7 @@ import {
   fetchSupabaseAnnouncements, publishSupabaseAnnouncement,
   fetchSupabaseAnnouncementBar, updateSupabaseAnnouncementBar,
   fetchSupabaseProfiles, deleteUserAccount,
-  fetchWordLookups, isSupabaseAdmin,
+  fetchWordLookups, isSupabaseAdmin, fetchWordsForExport,
   supabaseAdminLogin, supabaseAdminLogout, getSupabaseUser
 } from './services/supabaseService'
 
@@ -106,6 +107,8 @@ export default function App() {
   const [annBarSaveMsg, setAnnBarSaveMsg] = useState('')
   const [noticeError, setNoticeError] = useState('')
   const [toast, setToast] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
 
   const [keyType, setKeyType] = useState('1 Month')
   const [annTitle, setAnnTitle] = useState('')
@@ -162,6 +165,17 @@ export default function App() {
     setData(old => Object.fromEntries(names.map(name => [name, fresh[name] ?? old[name]])))
     setFailed(names.filter(name => fresh[name] === null))
     setLoading(false)
+  }
+
+  // Downloads the word list only: no learner ID or email is read or written
+  const handleExportWords = async () => {
+    setExporting(true)
+    setExportError('')
+    const { error, dictionary, lookups: lookupRows } = await fetchWordsForExport()
+    setExporting(false)
+    if (error) return setExportError(`Could not make the file: ${error}. Try again.`)
+    if (dictionary.length + lookupRows.length === 0) return setExportError('There are no words to download yet.')
+    downloadWordsCsv(buildWordsCsv(dictionary, lookupRows))
   }
 
   const handleSaveAnnouncementBar = async (e) => {
@@ -493,6 +507,14 @@ export default function App() {
 
         {activeTab === 'words' && (
           <>
+            <section className="panel">
+              <h2>Download words</h2>
+              <p className="soft">An Excel file (CSV) with every word, its translation, the languages and how many times learners looked it up. It has no learner names or emails.</p>
+              {exportError && <p className="notice notice-error" role="alert">{exportError}</p>}
+              <button type="button" className="btn btn-primary" onClick={handleExportWords} disabled={exporting}>
+                {exporting ? 'Making the file…' : 'Download Excel (CSV)'}
+              </button>
+            </section>
             <section className="panel"><DictionaryEditor askToDelete={askToDelete} /></section>
             {loadState('lookups', 'The lookups')}
 

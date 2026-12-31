@@ -391,3 +391,27 @@ export async function updateSupabaseAnnouncementBar(annData) {
     .single()
   return error ? { success: false, error: error.message } : { success: true, data }
 }
+
+// ── Word export (Excel) ───────────────────────────────────────────────────────
+// Reads only word and language columns, never user_id, so learners are not exported.
+// Pages through the table, because one request returns at most 1,000 rows.
+async function readAllRows(table, columns, order) {
+  const rows = []
+  for (let from = 0; ; from += 1000) {
+    let query = supabase.from(table).select(columns)
+    for (const column of order) query = query.order(column)
+    const { data, error } = await query.range(from, from + 999)
+    if (error) return { error: error.message, rows: [] }
+    rows.push(...data)
+    if (data.length < 1000) return { error: '', rows }
+  }
+}
+
+export async function fetchWordsForExport() {
+  const [dictionary, lookups] = await Promise.all([
+    readAllRows('dictionary', 'source_lang, target_lang, word, translation', ['source_lang', 'target_lang', 'word']),
+    readAllRows('word_lookups', 'source_lang, target_lang, word, translation', ['id'])
+  ])
+  const error = dictionary.error || lookups.error
+  return { error, dictionary: dictionary.rows, lookups: lookups.rows }
+}
