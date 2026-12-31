@@ -8,43 +8,49 @@
 
 /* ── Tokens ─────────────────────────────────────────────────────────────── */
 
+/* One light palette for the whole site. Theme switching was removed: the
+   app is white with black text, a red accent and gold for progress.
+   Brand: white #FFFFFF, black #202124, red #DD2635, gold #F5C542.
+   Text colours are checked against white for WCAG AA (4.5:1). */
 :root {
-  /* Brand constants: a green glass library lamp and the light under it */
-  --glass: #0b4f41;
-  --glass-ink: #ffffff;
-  --glass-soft: #c6dfd6;
-
-}
-
-/* Light is the default. It is also named, so a sample of it works inside another theme. */
-:root,
-[data-theme="light"] {
   color-scheme: light;
-  --desk: #e8efeb;          /* behind everything */
-  --page: #ffffff;          /* paper, panels, sheets */
-  --fill: #f2f6f4;          /* quiet areas inside a page */
-  --line: #cfdad4;          /* dividers */
-  --line-strong: #6f8279;   /* edges of inputs and buttons */
-  --ink: #17302a;
-  --ink-soft: #48605a;
-  --brand: #0b5d4b;
-  --on-brand: #ffffff;
-  --brand-text: #0b5d4b;
-  --lamp: #ffe07a;          /* the looked-up word, and nothing else */
-  --on-lamp: #2a2206;
-  --danger: #a12a1c;
-  --danger-fill: #fbeae7;
-  --ok: #1f6b3a;
-  --ok-fill: #e6f4ea;
-  --warn: #7a4d00;
-  --warn-fill: #fdf1d6;
-  --focus: #0b5d4b;
-  --scrim: rgba(15, 35, 30, 0.45);
-  --shadow: 0 2px 6px rgba(15, 35, 30, 0.12), 0 10px 28px rgba(15, 35, 30, 0.16);
+  --page: #ffffff;          /* main background, cards and sheets */
+  --desk: #ffffff;          /* behind everything (white, as the brief asks) */
+  --fill: #f7f7f8;          /* quiet areas inside a page */
+  --line: #e3e5e8;          /* hairline dividers (decorative only) */
+  --line-strong: #80868b;   /* edges of inputs and buttons, 3.7:1 on white */
+  --ink: #202124;           /* headings and body text, 16:1 */
+  --ink-soft: #5f6368;      /* secondary text, 6:1 */
+  --brand: #dd2635;         /* primary buttons and important actions */
+  --on-brand: #ffffff;      /* text on red, 4.8:1 */
+  --brand-text: #b0151f;    /* red text and links, 7:1 on white */
+  --brand-press: #b0151f;   /* darker red for hover and the button's lower edge */
+  --progress: #f5c542;      /* gold for progress and achievements (fills only) */
+  --gold: #f5c542;
+  --gold-ink: #8a6100;      /* gold-coloured text, 5.5:1 on white */
+  --lamp: #f5c542;          /* the looked-up word */
+  --on-lamp: #202124;       /* black on gold, 9.9:1 */
+  --red-tint: #fdeced;
+  --gold-tint: #fef6dc;
+  --danger: #b0151f;
+  --danger-fill: #fdeced;
+  --ok: #202124;
+  --ok-fill: #fef6dc;
+  --warn: #8a6100;
+  --warn-fill: #fcedb8;
+  --focus: #dd2635;
+  --scrim: rgba(32, 33, 36, 0.4);
+  /* Hero panel on the sign-in screen: a light gold tint, never dark */
+  --hero: #fef6dc;
+  --hero-ink: #202124;
+  --hero-soft: #5f6368;
+  --shadow: 0 1px 2px rgba(32, 33, 36, 0.06), 0 8px 24px rgba(32, 33, 36, 0.1);
+  --shadow-card: 0 0 0 1px var(--line), 0 1px 2px rgba(32, 33, 36, 0.05), 0 6px 18px rgba(32, 33, 36, 0.06);
+  --shadow-press: 0 3px 0 var(--brand-press);
 }
 
 :root {
-  /* Type. Sans is the app talking. Serif is the book talking. */
+/* Type. Sans is the app talking. Serif is the book talking. */
   --sans: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --serif: 'Literata', Georgia, 'Times New Roman', serif;
   --urdu: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Geeza Pro', serif;
@@ -68,83 +74,13 @@
   --r-book: 3px;
   --r-control: 8px;
   --r-sheet: 16px;
+  --r-card: 16px;
 
   --tap: 44px;
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
-}
-
-[data-theme="sepia"] {
-  color-scheme: light;
-  --desk: #e6dbc2;
-  --page: #f8f0de;
-  --fill: #efe5cd;
-  --line: #d0c19f;
-  --line-strong: #807050;
-  --ink: #38301f;
-  --ink-soft: #5e5138;
-  --brand: #2c5a45;
-  --on-brand: #ffffff;
-  --brand-text: #2c5a45;
-  --lamp: #ffd866;
-  --danger: #95281a;
-  --danger-fill: #f6ddd2;
-  --ok: #2b5f34;
-  --ok-fill: #e1e8cc;
-  --warn: #6e4500;
-  --warn-fill: #f7e2b0;
-  --focus: #2c5a45;
-  --scrim: rgba(56, 48, 31, 0.45);
-}
-
-[data-theme="dark"] {
-  color-scheme: dark;
-  --desk: #1c2629;
-  --page: #263337;
-  --fill: #304045;
-  --line: #43555b;
-  --line-strong: #8fa3a9;
-  --ink: #eaf0ee;
-  --ink-soft: #b7c6c4;
-  --brand: #93d3ba;
-  --on-brand: #10291f;
-  --brand-text: #9bd9c1;
-  --lamp: #f5d467;
-  --danger: #ffb4a6;
-  --danger-fill: #4c2d2a;
-  --ok: #a4dcb2;
-  --ok-fill: #24443a;
-  --warn: #f3cf86;
-  --warn-fill: #463b22;
-  --focus: #9bd9c1;
-  --scrim: rgba(0, 0, 0, 0.6);
-  --shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.35);
-}
-
-[data-theme="forest"] {
-  color-scheme: dark;
-  --desk: #10301f;
-  --page: #193d2a;
-  --fill: #234a35;
-  --line: #396049;
-  --line-strong: #87a893;
-  --ink: #eaf4ea;
-  --ink-soft: #b4d0bd;
-  --brand: #ecca62;
-  --on-brand: #2a2206;
-  --brand-text: #f0d47c;
-  --lamp: #f5d467;
-  --danger: #ffb9a8;
-  --danger-fill: #4d3226;
-  --ok: #b3e2b4;
-  --ok-fill: #28563a;
-  --warn: #f3cf86;
-  --warn-fill: #474420;
-  --focus: #f0d47c;
-  --scrim: rgba(0, 0, 0, 0.55);
-  --shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.35);
 }
 
 /* ── Base ───────────────────────────────────────────────────────────────── */
@@ -252,7 +188,16 @@ button:disabled { cursor: not-allowed; }
 }
 .btn svg, .icon-btn svg { flex: none; }
 .btn:disabled { opacity: 0.5; }
-.btn-primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+/* The red primary button has a darker lower edge that sinks when pressed */
+.btn-primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+  box-shadow: var(--shadow-press);
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, background-color 0.12s;
+}
+.btn-primary:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--brand-press); }
+.btn-primary:disabled { box-shadow: none; }
 .btn-danger { color: var(--danger); }
 .btn-small { min-height: var(--tap); padding: var(--s2) 14px; }
 .btn-block { width: 100%; }
@@ -291,7 +236,7 @@ button:disabled { cursor: not-allowed; }
 /* Only for a mouse: on a touch screen the colour would stay after the tap */
 @media (hover: hover) {
   .btn:hover:not(:disabled), .icon-btn:hover:not(:disabled) { background: var(--fill); }
-  .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--brand) 88%, var(--ink)); }
+  .btn-primary:hover:not(:disabled) { background: var(--brand-press); border-color: var(--brand-press); }
 }
 
 /* Two or three choices, one of them on */
@@ -378,8 +323,8 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .notice-ok { background: var(--ok-fill); color: var(--ok); }
 .notice-warn { background: var(--warn-fill); color: var(--warn); }
 
-.progress { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.progress > i { display: block; height: 100%; background: var(--brand-text); transition: width 0.2s; }
+.progress { height: 8px; border-radius: 4px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.progress > i { display: block; height: 100%; background: var(--progress); border-radius: inherit; transition: width 0.2s; }
 
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
