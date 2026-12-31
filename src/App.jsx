@@ -15,7 +15,6 @@ import { Loader2 } from 'lucide-react'
 import StudentAuthGate from './components/StudentAuthGate'
 import LibraryShelf from './components/LibraryShelf'
 import VocabularyModal from './components/VocabularyModal'
-import ThemeSettingsModal from './components/ThemeSettingsModal'
 import AnnouncementTicker from './components/AnnouncementTicker'
 import LoadBoundary from './components/LoadBoundary'
 import { initStorage } from './services/storageService'
@@ -25,27 +24,18 @@ import { useBackToClose } from './utils/backToClose'
 const ReaderView = lazy(() => import('./readingTools'))
 
 const DECK_STORAGE_KEY = 'leselampe_deck'
-const THEME_STORAGE_KEY = 'leselampe_theme'
 
 export default function App() {
   const [activeBook, setActiveBook] = useState(null)
   const [showDeckModal, setShowDeckModal] = useState(false)
-  const [showThemeModal, setShowThemeModal] = useState(false)
 
   useBackToClose(activeBook !== null, () => setActiveBook(null))
   useBackToClose(showDeckModal, () => setShowDeckModal(false))
-  useBackToClose(showThemeModal, () => setShowThemeModal(false))
 
-  // Reading Theme state ('dark' | 'sepia' | 'light' | 'forest')
-  const [currentTheme, setCurrentTheme] = useState(() => {
-    return localStorage.getItem(THEME_STORAGE_KEY) || 'light'
-  })
-
-  // Apply theme data attribute to document html root
+  // The site is light only. Older saved theme choices are ignored.
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', currentTheme)
-    localStorage.setItem(THEME_STORAGE_KEY, currentTheme)
-  }, [currentTheme])
+    document.documentElement.setAttribute('data-theme', 'light')
+  }, [])
 
   // Saved Favorite Vocabulary Deck state
   const [savedWords, setSavedWords] = useState(() => {
@@ -119,7 +109,6 @@ export default function App() {
           <LibraryShelf
             onSelectBook={(book) => setActiveBook(book)}
             onOpenDeck={() => setShowDeckModal(true)}
-            onOpenTheme={() => setShowThemeModal(true)}
             savedWordsCount={savedWords.length}
           />
         ) : (
@@ -129,7 +118,6 @@ export default function App() {
                 book={activeBook}
                 onBackToLibrary={() => setActiveBook(null)}
                 onOpenDeck={() => setShowDeckModal(true)}
-                onOpenTheme={() => setShowThemeModal(true)}
                 savedWordsCount={savedWords.length}
                 onToggleFavorite={handleToggleFavorite}
                 isWordFavorite={isWordFavorite}
@@ -147,13 +135,6 @@ export default function App() {
         />
       )}
 
-      {showThemeModal && (
-        <ThemeSettingsModal
-          currentTheme={currentTheme}
-          onSelectTheme={(themeId) => setCurrentTheme(themeId)}
-          onClose={() => setShowThemeModal(false)}
-        />
-      )}
     </StudentAuthGate>
   )
 }

@@ -7,8 +7,8 @@
     <meta name="description" content="Open a German PDF or a photo of a page and tap any word to see it in English or Urdu. Save words and practise them. Free for 3 days." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
-      // Set the saved theme before the first paint
-      try { document.documentElement.dataset.theme = localStorage.getItem('leselampe_theme') || 'light' } catch (e) {}
+      // Light is the only theme, set before the first paint
+      document.documentElement.dataset.theme = 'light'
     </script>
   </head>
   <body>

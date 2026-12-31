@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { ArrowLeft, Bookmark, ChevronLeft, ChevronRight, Loader2, Palette } from 'lucide-react'
+import { ArrowLeft, Bookmark, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { getLargeData, saveBooksMetadata, getBooksMetadata } from '../services/storageService'
 import TranslationSlip from './TranslationSlip'
 import VisualPdfReader from './VisualPdfReader'
@@ -11,7 +11,6 @@ export default function ReaderView({
   onBackToLibrary,
   savedWordsCount = 0,
   onOpenDeck,
-  onOpenTheme,
   onToggleFavorite,
   isWordFavorite
 }) {
@@ -144,11 +143,6 @@ export default function ReaderView({
           <option value="en">English</option>
           <option value="ur">اردو</option>
         </select>
-        {onOpenTheme && (
-          <button type="button" className="icon-btn" onClick={onOpenTheme} aria-label="Theme" title="Theme">
-            <Palette size={20} aria-hidden="true" />
-          </button>
-        )}
         {onOpenDeck && (
           <button type="button" className="icon-btn reader-deck" onClick={onOpenDeck} aria-label={`Saved words: ${savedWordsCount}`} title="Saved words">
             <Bookmark size={20} aria-hidden="true" />

@@ -68,7 +68,7 @@ export function formatAnnouncementData(data) {
     enabled: data.enabled !== undefined ? Boolean(data.enabled) : Boolean(data.is_active),
     speed: speedKey,
     speedDuration: duration,
-    backgroundColor: data.background_color || '#d97706',
+    backgroundColor: data.background_color || '#dd2635',
     textColor: data.text_color || '#ffffff',
     fontSize: data.font_size || '14px',
     fontWeight: data.font_weight || '600',

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext, useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { AlertCircle, Bookmark, Camera, ChevronDown, FileText, HardDrive, LogOut, Palette, Trash2, User, X } from 'lucide-react'
+import { AlertCircle, Bookmark, Camera, ChevronDown, FileText, HardDrive, LogOut, Trash2, User, X } from 'lucide-react'
 import { getBooksMetadata, deleteBookComplete, getStorageStatus } from '../services/storageService'
 import ProfileModal from './ProfileModal'
 import StorageModal from './StorageModal'
@@ -34,7 +34,7 @@ const STEP_TEXT = {
 
 const loadUploader = () => import('../readingTools')
 
-export default function LibraryShelf({ onSelectBook, onOpenDeck, onOpenAdminPanel, onOpenTheme, onSignOut, userProfile, onSaveProfile, onSaveName, savedWordsCount = 0 }) {
+export default function LibraryShelf({ onSelectBook, onOpenDeck, onOpenAdminPanel, onSignOut, userProfile, onSaveProfile, onSaveName, savedWordsCount = 0 }) {
   const [books, setBooks] = useState([])
   const [storageInfo, setStorageInfo] = useState(null)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -219,7 +219,6 @@ export default function LibraryShelf({ onSelectBook, onOpenDeck, onOpenAdminPane
           <AccountMenu
             profile={effectiveProfile}
             onProfile={() => setShowProfileModal(true)}
-            onTheme={onOpenTheme}
             onStorage={() => setShowStorageModal(true)}
             onSignOut={handleSignOut}
           />
@@ -370,7 +369,7 @@ function Cover({ book }) {
   return <div className={`cover cover-cloth cover-${tone} book-text`} aria-hidden="true" data-initial={[...book.title.trim()][0] || '?'} />
 }
 
-function AccountMenu({ profile, onProfile, onTheme, onStorage, onSignOut }) {
+function AccountMenu({ profile, onProfile, onStorage, onSignOut }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useBackToClose(open, () => setOpen(false))
@@ -405,7 +404,6 @@ function AccountMenu({ profile, onProfile, onTheme, onStorage, onSignOut }) {
             </p>
           )}
           <button type="button" onClick={choose(onProfile)}><User size={18} aria-hidden="true" />Profile</button>
-          <button type="button" onClick={choose(onTheme)}><Palette size={18} aria-hidden="true" />Theme</button>
           <button type="button" onClick={choose(onStorage)}><HardDrive size={18} aria-hidden="true" />Storage</button>
           <button type="button" onClick={choose(onSignOut)}><LogOut size={18} aria-hidden="true" />Sign out</button>
         </div>
