@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import * as pdfjsLib from 'pdfjs-dist'
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { ZoomIn, ZoomOut, Loader2, Maximize2, Minimize2, AlertTriangle } from 'lucide-react'
+import { ZoomIn, ZoomOut, Loader2, MoveHorizontal, Scan } from 'lucide-react'
 import { logMobileDebug } from './DebugOverlay'
 import { recognizePageWithCache, recognizeTapCrop, getTapWorker } from '../services/ocrService'
 import { buildTokens, addSentences, findTokenAt } from '../services/wordTokens'
@@ -26,7 +27,8 @@ export default function VisualPdfReader({
   bookId = 'pdf_book',
   sourceLang = 'de',
   currentPage = 1,
-  onSelectWord
+  onSelectWord,
+  toolSlot = null
 }) {
   const canvasRef = useRef(null)
   const containerRef = useRef(null)
@@ -414,280 +416,91 @@ export default function VisualPdfReader({
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '12px', color: '#94a3b8' }}>
-        <Loader2 size={32} color="#f59e0b" style={{ animation: 'spin 1s linear infinite' }} />
-        <span style={{ fontWeight: 600 }}>Loading PDF document…</span>
+      <div className="centered" role="status">
+        <Loader2 size={28} className="spin" aria-hidden="true" />
+        <span>Opening your book…</span>
       </div>
     )
   }
 
+  const zoomBy = (step) => {
+    setScaleMode('custom')
+    setCustomScale(s => Math.min(3.0, Math.max(0.4, +((s ?? effectiveScale) + step).toFixed(2))))
+  }
+
+  const fitTo = (mode) => {
+    setScaleMode(mode)
+    setCustomScale(null)
+  }
+
+  const zoomTools = (
+    <>
+      <button type="button" className="icon-btn" onClick={() => zoomBy(-0.15)} aria-label="Zoom out" title="Zoom out">
+        <ZoomOut size={20} aria-hidden="true" />
+      </button>
+      <span className="zoom-level">{Math.round(effectiveScale * 100)}%</span>
+      <button type="button" className="icon-btn" onClick={() => zoomBy(0.15)} aria-label="Zoom in" title="Zoom in">
+        <ZoomIn size={20} aria-hidden="true" />
+      </button>
+      <button type="button" className="icon-btn zoom-fit" onClick={() => fitTo(scaleMode === 'width' ? 'page' : 'width')} title={scaleMode === 'width' ? 'Fit whole page' : 'Fit page width'}>
+        {scaleMode === 'width' ? <Scan size={20} aria-hidden="true" /> : <MoveHorizontal size={20} aria-hidden="true" />}
+        <span>{scaleMode === 'width' ? 'Fit whole page' : 'Fit page width'}</span>
+      </button>
+    </>
+  )
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden' }}>
-      {/* Zoom & Screen Fit Toolbar */}
-      <div style={{
-        flexShrink: 0,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexWrap: 'wrap',
-        gap: '8px',
-        padding: '0 16px',
-        height: '42px',
-        backgroundColor: '#161922',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.07)',
-        zIndex: 10,
-        transition: 'background-color 0.15s ease'
-      }}>
-        {/* Segmented Zoom Controls */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          backgroundColor: 'rgba(0, 0, 0, 0.25)',
-          borderRadius: '6px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          padding: '2px',
-          gap: '2px'
-        }}>
-          <button
-            onClick={() => {
-              setScaleMode('custom')
-              setCustomScale(s => Math.max(0.4, +((s ?? effectiveScale) - 0.15).toFixed(2)))
-            }}
-            title="Zoom Out"
-            style={{
-              background: 'transparent',
-              border: 'none',
-              borderRadius: '4px',
-              color: '#94a3b8',
-              width: '28px',
-              height: '28px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <ZoomOut size={14} />
-          </button>
+    <div className="pdf-view">
+      {toolSlot && createPortal(zoomTools, toolSlot)}
 
-          <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#f8fafc', minWidth: '44px', textAlign: 'center' }}>
-            {Math.round(effectiveScale * 100)}%
-          </span>
+      {isOcrScanning && (
+        <p className="pdf-status" role="status">
+          <Loader2 size={16} className="spin" aria-hidden="true" />
+          Preparing text…
+        </p>
+      )}
 
-          <button
-            onClick={() => {
-              setScaleMode('custom')
-              setCustomScale(s => Math.min(3.0, +((s ?? effectiveScale) + 0.15).toFixed(2)))
-            }}
-            title="Zoom In"
-            style={{
-              background: 'transparent',
-              border: 'none',
-              borderRadius: '4px',
-              color: '#94a3b8',
-              width: '28px',
-              height: '28px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <ZoomIn size={14} />
-          </button>
-        </div>
-
-        {/* Fit Modes */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <button
-            onClick={() => {
-              setScaleMode('width')
-              setCustomScale(null)
-            }}
-            style={{
-              background: scaleMode === 'width' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255, 255, 255, 0.04)',
-              border: scaleMode === 'width' ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: '6px',
-              color: scaleMode === 'width' ? '#60a5fa' : '#94a3b8',
-              padding: '0 10px',
-              height: '28px',
-              fontSize: '0.75rem',
-              fontWeight: 500,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <Maximize2 size={12} />
-            <span>Fit Width</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setScaleMode('page')
-              setCustomScale(null)
-            }}
-            style={{
-              background: scaleMode === 'page' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255, 255, 255, 0.04)',
-              border: scaleMode === 'page' ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: '6px',
-              color: scaleMode === 'page' ? '#60a5fa' : '#94a3b8',
-              padding: '0 10px',
-              height: '28px',
-              fontSize: '0.75rem',
-              fontWeight: 500,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <Minimize2 size={12} />
-            <span>Fit Page</span>
-          </button>
-        </div>
-
-        {/* OCR Background Scanning Subtle Badge */}
-        {isOcrScanning && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '5px',
-            backgroundColor: 'rgba(245, 158, 11, 0.08)',
-            border: '1px solid rgba(245, 158, 11, 0.22)',
-            borderRadius: '6px',
-            padding: '2px 8px',
-            fontSize: '0.72rem',
-            color: '#fbbf24',
-            fontWeight: 500
-          }}>
-            <Loader2 size={11} style={{ animation: 'spin 1s linear infinite' }} />
-            <span>Preparing text…</span>
-          </div>
-        )}
-
-        <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
-          Tap to translate · Drag to select
-        </span>
-      </div>
-
-      {/* PDF Viewport Container */}
-      <div
-        ref={wrapperRef}
-        style={{
-          flex: 1,
-          overflow: 'auto',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'flex-start',
-          backgroundColor: '#0e1117',
-          padding: '24px 16px 100px',
-          boxSizing: 'border-box',
-          width: '100%',
-          height: '100%',
-          transition: 'background-color 0.15s ease'
-        }}
-      >
+      <div ref={wrapperRef} className="pdf-scroll">
         {pdfError ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '16px', marginTop: '60px', padding: '24px', backgroundColor: '#161922', borderRadius: '12px', border: '1px solid rgba(225, 29, 72, 0.3)', maxWidth: '400px' }}>
-            <AlertTriangle size={36} color="#e11d48" />
-            <div>
-              <h3 style={{ margin: '0 0 6px', color: '#f8fafc', fontSize: '0.95rem' }}>PDF Reader Notice</h3>
-              <p style={{ margin: 0, fontSize: '0.82rem', color: '#94a3b8' }}>
-                {pdfError}
-              </p>
-            </div>
+          <div className="centered" role="alert">
+            <h2>This PDF did not open</h2>
+            <p className="soft">The file may be damaged or locked. Try to add it again, or add photos of the pages.</p>
+            <p className="soft small">{pdfError}</p>
           </div>
         ) : (
           <div
             ref={containerRef}
+            className={`pdf-page ${pageLoading ? 'is-loading' : ''}`}
             onPointerDown={handlePointerDown}
             onPointerUp={handlePointerUp}
-            style={{
-              position: 'relative',
-              width: containerSize.w > 0 ? `${containerSize.w}px` : 'auto',
-              height: containerSize.h > 0 ? `${containerSize.h}px` : 'auto',
-              cursor: 'text',
-              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: '4px',
-              overflow: 'hidden',
-              opacity: pageLoading ? 0.6 : 1,
-              transition: 'opacity 0.15s ease',
-              margin: '0 auto',
-              touchAction: 'manipulation'
-            }}
+            style={containerSize.w > 0 ? { width: `${containerSize.w}px`, height: `${containerSize.h}px` } : undefined}
           >
-            <canvas
-              ref={canvasRef}
-              style={{
-                display: 'block',
-                width: containerSize.w > 0 ? `${containerSize.w}px` : 'auto',
-                height: containerSize.h > 0 ? `${containerSize.h}px` : 'auto'
-              }}
-            />
+            {/* The render code above sets the size of the canvas */}
+            <canvas ref={canvasRef} style={containerSize.w > 0 ? { width: `${containerSize.w}px`, height: `${containerSize.h}px` } : undefined} />
 
-            {/* Interactive Native Selectable Text Layer Overlay */}
             {!pageLoading && textItems.length > 0 && (
-              <div
-                className="pdf-text-layer"
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  pointerEvents: 'auto',
-                  overflow: 'hidden'
-                }}
-              >
-                {/* Active Tapped Word Highlight Box: Subtle blue border/fill */}
+              <div className="pdf-text-layer" lang={sourceLang}>
                 {selectedWordToken && textItems.filter(t => t === selectedWordToken || (t.group != null && t.group === selectedWordToken.group)).map((t, i) => (
                   <div
                     key={i}
                     className="pdf-word-highlight"
-                    style={{
-                      position: 'absolute',
-                      left: `${t.x - 1}px`,
-                      top: `${t.y - 1}px`,
-                      width: `${t.w + 2}px`,
-                      height: `${t.h + 2}px`,
-                      backgroundColor: 'rgba(59, 130, 246, 0.12)',
-                      border: '1.5px solid rgba(59, 130, 246, 0.8)',
-                      borderRadius: '3px',
-                      boxShadow: '0 0 8px rgba(59, 130, 246, 0.25)',
-                      pointerEvents: 'none',
-                      zIndex: 10,
-                      transition: 'all 0.15s ease-out'
-                    }}
+                    style={{ left: `${t.x - 2}px`, top: `${t.y - 1}px`, width: `${t.w + 4}px`, height: `${t.h + 2}px` }}
                   />
                 ))}
 
-                {/* Real Selectable Text Word Spans */}
                 {textItems.map((token, idx) => (
                   <span
                     key={`${token.word}_${idx}`}
                     data-token-idx={idx}
                     className="pdf-text-word"
                     style={{
-                      position: 'absolute',
                       left: `${token.x}px`,
                       top: `${token.y}px`,
                       width: `${token.w}px`,
                       height: `${token.h}px`,
                       fontSize: `${Math.max(9, Math.round(token.h * 0.82))}px`,
-                      lineHeight: `${token.h}px`,
-                      fontFamily: 'sans-serif',
-                      color: 'transparent',
-                      cursor: 'text',
-                      userSelect: 'text',
-                      WebkitUserSelect: 'text',
-                      whiteSpace: 'pre',
-                      overflow: 'hidden'
+                      lineHeight: `${token.h}px`
                     }}
-                    title={token.word}
                   >
                     {token.word + ' '}
                   </span>
@@ -695,39 +508,12 @@ export default function VisualPdfReader({
               </div>
             )}
 
-            {/* Tap Scanning Subtle Pulse Indicator */}
             {tapScanningPos && (
-              <div
-                style={{
-                  position: 'absolute',
-                  left: `${tapScanningPos.x - 14}px`,
-                  top: `${tapScanningPos.y - 14}px`,
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '50%',
-                  border: '1.5px solid #3b82f6',
-                  backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                  boxShadow: '0 0 10px rgba(59, 130, 246, 0.4)',
-                  pointerEvents: 'none',
-                  zIndex: 20,
-                  animation: 'spin 0.8s linear infinite'
-                }}
-              />
+              <div className="pdf-tap" style={{ left: `${tapScanningPos.x}px`, top: `${tapScanningPos.y}px` }} />
             )}
 
-            {/* Page Loading Spinner */}
             {pageLoading && (
-              <div style={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: 'rgba(0,0,0,0.25)',
-                backdropFilter: 'blur(2px)'
-              }}>
-                <Loader2 size={28} color="#3b82f6" style={{ animation: 'spin 1s linear infinite' }} />
-              </div>
+              <div className="pdf-loading"><Loader2 size={28} className="spin" aria-hidden="true" /></div>
             )}
           </div>
         )}

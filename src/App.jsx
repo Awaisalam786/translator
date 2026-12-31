@@ -10,15 +10,18 @@ if (typeof Promise.withResolvers !== 'function') {
   }
 }
 
-import React, { useState, useEffect } from 'react'
+import React, { Suspense, lazy, useState, useEffect } from 'react'
+import { Loader2 } from 'lucide-react'
 import StudentAuthGate from './components/StudentAuthGate'
 import LibraryShelf from './components/LibraryShelf'
-import ReaderView from './components/ReaderView'
 import VocabularyModal from './components/VocabularyModal'
 import ThemeSettingsModal from './components/ThemeSettingsModal'
 import AnnouncementTicker from './components/AnnouncementTicker'
-import DebugOverlay from './components/DebugOverlay'
+import LoadBoundary from './components/LoadBoundary'
 import { initStorage } from './services/storageService'
+
+// PDF and photo code is large, so it is loaded after the library is on screen
+const ReaderView = lazy(() => import('./readingTools'))
 
 const DECK_STORAGE_KEY = 'leselampe_deck'
 const THEME_STORAGE_KEY = 'leselampe_theme'
@@ -30,7 +33,7 @@ export default function App({ isPremium = false }) {
 
   // Reading Theme state ('dark' | 'sepia' | 'light' | 'forest')
   const [currentTheme, setCurrentTheme] = useState(() => {
-    return localStorage.getItem(THEME_STORAGE_KEY) || 'dark'
+    return localStorage.getItem(THEME_STORAGE_KEY) || 'light'
   })
 
   // Apply theme data attribute to document html root
@@ -105,27 +108,32 @@ export default function App({ isPremium = false }) {
 
   return (
     <StudentAuthGate>
-      <AnnouncementTicker isReaderView={activeBook !== null} isPremium={isPremium} />
-      {activeBook === null ? (
-        <LibraryShelf
-          onSelectBook={(book) => setActiveBook(book)}
-          onOpenDeck={() => setShowDeckModal(true)}
-          onOpenTheme={() => setShowThemeModal(true)}
-          savedWordsCount={savedWords.length}
-        />
-      ) : (
-        <ReaderView
-          book={activeBook}
-          onBackToLibrary={() => setActiveBook(null)}
-          onOpenDeck={() => setShowDeckModal(true)}
-          onOpenTheme={() => setShowThemeModal(true)}
-          savedWordsCount={savedWords.length}
-          onToggleFavorite={handleToggleFavorite}
-          isWordFavorite={isWordFavorite}
-        />
-      )}
+      <div className={activeBook === null ? 'app' : 'app app-reading'}>
+        <AnnouncementTicker isReaderView={activeBook !== null} isPremium={isPremium} />
+        {activeBook === null ? (
+          <LibraryShelf
+            onSelectBook={(book) => setActiveBook(book)}
+            onOpenDeck={() => setShowDeckModal(true)}
+            onOpenTheme={() => setShowThemeModal(true)}
+            savedWordsCount={savedWords.length}
+          />
+        ) : (
+          <LoadBoundary>
+            <Suspense fallback={<div className="centered" role="status"><Loader2 size={28} className="spin" aria-hidden="true" /><span>Opening your book…</span></div>}>
+              <ReaderView
+                book={activeBook}
+                onBackToLibrary={() => setActiveBook(null)}
+                onOpenDeck={() => setShowDeckModal(true)}
+                onOpenTheme={() => setShowThemeModal(true)}
+                savedWordsCount={savedWords.length}
+                onToggleFavorite={handleToggleFavorite}
+                isWordFavorite={isWordFavorite}
+              />
+            </Suspense>
+          </LoadBoundary>
+        )}
+      </div>
 
-      {/* Favorite Vocabulary Deck Modal */}
       {showDeckModal && (
         <VocabularyModal
           savedWords={savedWords}
@@ -134,7 +142,6 @@ export default function App({ isPremium = false }) {
         />
       )}
 
-      {/* Reading Theme Options Settings Modal */}
       {showThemeModal && (
         <ThemeSettingsModal
           currentTheme={currentTheme}

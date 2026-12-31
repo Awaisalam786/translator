@@ -1,7 +1,12 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Volume2, Bookmark, BookmarkCheck, X, Copy, Check } from 'lucide-react'
+import Meaning from './Meaning'
 import { translateWord, fetchSynonyms } from '../services/translationService'
 import { logWordLookup } from '../services/wordLookupService'
+
+// Where the word is now. The page may have scrolled or changed size since the tap.
+const pickedWordRect = () =>
+  document.querySelector('.pdf-word-highlight, .tappable-word.is-picked')?.getBoundingClientRect()
 
 export default function TranslationSlip({
   word,
@@ -9,7 +14,6 @@ export default function TranslationSlip({
   targetLang = 'en',
   sentenceContext = '',
   targetRect = null,
-  fontSize = '1.1rem',
   isFavorite = false,
   onToggleFavorite,
   onClose
@@ -19,6 +23,8 @@ export default function TranslationSlip({
   const [synonyms, setSynonyms] = useState([])
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const slipRef = useRef(null)
 
   // Fetch translation & synonyms
   useEffect(() => {
@@ -54,7 +60,55 @@ export default function TranslationSlip({
     return () => {
       isMounted = false
     }
-  }, [word, sourceLang, targetLang, sentenceContext])
+  }, [word, sourceLang, targetLang, sentenceContext, attempt])
+
+  // On wide screens the popup sits by the word. On phones it is a sheet above the page
+  // buttons, and the page moves up when the sheet would cover the word.
+  useLayoutEffect(() => {
+    const slip = slipRef.current
+    if (!slip) return
+    const wide = window.matchMedia('(min-width: 768px)')
+
+    const place = () => {
+      if (!wide.matches) {
+        slip.style.left = slip.style.top = ''
+        return
+      }
+      const rect = pickedWordRect() || targetRect
+      if (!rect) return
+      const { width, height } = slip.getBoundingClientRect()
+      const left = Math.max(12, Math.min(rect.left - 8, window.innerWidth - width - 12))
+      const below = rect.bottom + 8
+      const fitsBelow = below + height < window.innerHeight - 72
+      slip.style.left = `${left}px`
+      slip.style.top = `${fitsBelow ? below : Math.max(64, rect.top - height - 8)}px`
+    }
+
+    const reveal = () => {
+      if (wide.matches) return
+      const rect = pickedWordRect() || targetRect
+      const hidden = rect ? rect.bottom + 16 - slip.getBoundingClientRect().top : 0
+      if (hidden > 0) (document.querySelector('.pdf-scroll') || document.querySelector('.reader-main'))?.scrollBy({ top: hidden, behavior: 'smooth' })
+    }
+
+    // Runs once now, and again when the answer makes the popup taller
+    const grow = new ResizeObserver(() => { place(); reveal() })
+    place()
+    grow.observe(slip)
+    window.addEventListener('resize', place)
+    document.addEventListener('scroll', place, true)
+    return () => {
+      grow.disconnect()
+      window.removeEventListener('resize', place)
+      document.removeEventListener('scroll', place, true)
+    }
+  }, [word, targetRect])
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
 
   if (!word) return null
 
@@ -113,247 +167,44 @@ export default function TranslationSlip({
     }
   }
 
-  // ── Size & Position (anchored to word, clamped to screen bounds) ───────────
-  let positionStyle = {
-    position: 'fixed',
-    top: '50%',
-    left: '50%',
-    transform: 'translate(-50%, -50%)'
-  }
-
-  if (targetRect) {
-    const slipMaxWidth = 290
-    const slipEstimatedHeight = 145
-    let top = (targetRect.bottom || (targetRect.top + 20)) + 6
-    let left = Math.max(12, (targetRect.left || (window.innerWidth / 2 - 145)) - 6)
-
-    if (left + slipMaxWidth > window.innerWidth - 12) {
-      left = Math.max(12, window.innerWidth - slipMaxWidth - 12)
-    }
-
-    // If popup would overflow bottom or hit the bottom pill, flip cleanly above
-    if (top + slipEstimatedHeight > window.innerHeight - 80) {
-      top = Math.max(60, targetRect.top - slipEstimatedHeight - 6)
-    } else {
-      top = Math.max(60, top)
-    }
-
-    positionStyle = {
-      position: 'fixed',
-      top: `${top}px`,
-      left: `${left}px`
-    }
-  }
-
+  // DOM order is word, then meaning. The styles put the meaning on top.
   return (
-    <>
-      {/* Invisible backdrop to close on outside click */}
-      <div
-        onClick={onClose}
-        style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'transparent',
-          zIndex: 9998
-        }}
-      />
+    <section ref={slipRef} className="slip" aria-label={`Meaning of ${word}`}>
+      <span className="slip-word book-text" lang={sourceLang}>{word}</span>
 
-      {/* Floating translation slip popup */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          ...positionStyle,
-          zIndex: 9999,
-          width: 'max-content',
-          minWidth: '220px',
-          maxWidth: '290px',
-          backgroundColor: '#181b26',
-          color: '#f8fafc',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: '10px',
-          boxShadow: '0 16px 40px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.4)',
-          padding: '12px 14px',
-          boxSizing: 'border-box',
-          animation: 'fadeIn 0.15s ease-out'
-        }}
-      >
-        {/* Header: Selected Word + Language Badge + Close */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px',
-          marginBottom: '8px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, overflow: 'hidden' }}>
-            <span style={{
-              fontSize: '0.92rem',
-              fontWeight: 700,
-              color: '#f8fafc',
-              letterSpacing: '-0.01em',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis'
-            }}>
-              {word}
-            </span>
-            <span style={{
-              fontSize: '0.62rem',
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              color: '#94a3b8',
-              backgroundColor: 'rgba(255, 255, 255, 0.06)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              padding: '1px 5px',
-              borderRadius: '4px',
-              flexShrink: 0
-            }}>
-              {sourceLang}
-            </span>
-          </div>
-
-          <button
-            onClick={onClose}
-            title="Close"
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#94a3b8',
-              cursor: 'pointer',
-              padding: '2px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '4px',
-              transition: 'color 0.15s ease'
-            }}
-          >
-            <X size={14} />
-          </button>
-        </div>
-
-        {/* Translation Section */}
-        <div style={{
-          fontSize: '1.05rem',
-          fontWeight: 600,
-          color: '#60a5fa',
-          lineHeight: 1.35,
-          wordBreak: 'break-word',
-          marginBottom: '8px'
-        }}>
-          {loading ? (
-            <span style={{ color: '#64748b', fontSize: '0.85rem', fontWeight: 500 }}>Translating…</span>
-          ) : translation || (
-            <span style={{ color: '#f59e0b', fontSize: '0.85rem', fontWeight: 500 }}>No translation right now. Close and tap again.</span>
-          )}
-        </div>
-
-        {/* Synonyms Section */}
-        {!loading && synonyms && synonyms.length > 0 && (
-          <div style={{
-            marginBottom: '10px',
-            fontSize: '0.74rem',
-            lineHeight: 1.3,
-            display: 'flex',
-            alignItems: 'baseline',
-            gap: '4px',
-            overflow: 'hidden'
-          }}>
-            <span style={{ color: '#64748b', fontWeight: 500, flexShrink: 0 }}>Synonyms:</span>
-            <span style={{ color: '#cbd5e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {synonyms.slice(0, 4).join(', ')}
-            </span>
-          </div>
+      <div className={`slip-meaning ${translation?.length > 48 ? 'is-long' : ''}`} aria-live="polite">
+        {loading ? (
+          <span className="slip-wait">Translating…</span>
+        ) : translation ? (
+          <Meaning text={translation} />
+        ) : (
+          <span className="slip-none">
+            No translation found.
+            <button type="button" className="link-btn" onClick={() => setAttempt(n => n + 1)}>Try again</button>
+          </span>
         )}
-
-        {/* Compact Bottom Action Bar: Pronounce | Copy | Save */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '6px',
-          paddingTop: '8px',
-          borderTop: '1px solid rgba(255, 255, 255, 0.06)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            {/* Pronounce Button */}
-            <button
-              onClick={handlePronounce}
-              title="Pronounce word"
-              style={{
-                background: isSpeaking ? 'rgba(59, 130, 246, 0.2)' : 'rgba(255, 255, 255, 0.04)',
-                border: isSpeaking ? '1px solid rgba(59, 130, 246, 0.4)' : '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '6px',
-                width: '28px',
-                height: '28px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: isSpeaking ? '#60a5fa' : '#94a3b8',
-                cursor: 'pointer',
-                padding: 0,
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Volume2 size={13} />
-            </button>
-
-            {/* Copy Button */}
-            <button
-              onClick={handleCopy}
-              title={copied ? 'Copied to clipboard' : 'Copy translation'}
-              style={{
-                background: copied ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.04)',
-                border: copied ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '6px',
-                width: '28px',
-                height: '28px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: copied ? '#34d399' : '#94a3b8',
-                cursor: 'pointer',
-                padding: 0,
-                transition: 'all 0.15s ease'
-              }}
-            >
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-            </button>
-          </div>
-
-          {/* Save to Vocabulary Deck Button */}
-          <button
-            onClick={handleFavoriteClick}
-            style={{
-              background: isFavorite ? 'rgba(225, 29, 72, 0.15)' : 'rgba(255, 255, 255, 0.05)',
-              border: isFavorite ? '1px solid rgba(225, 29, 72, 0.35)' : '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: '6px',
-              color: isFavorite ? '#f43f5e' : '#f8fafc',
-              padding: '0 10px',
-              height: '28px',
-              fontSize: '0.74rem',
-              fontWeight: 500,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            {isFavorite ? (
-              <>
-                <BookmarkCheck size={12} />
-                <span>Saved</span>
-              </>
-            ) : (
-              <>
-                <Bookmark size={12} />
-                <span>Save to Deck</span>
-              </>
-            )}
-          </button>
-        </div>
       </div>
-    </>
+
+      {!loading && synonyms?.length > 0 && (
+        <p className="slip-similar">Similar: <span className="book-text" lang={sourceLang}>{synonyms.slice(0, 4).join(', ')}</span></p>
+      )}
+
+      <div className="slip-actions">
+        <button type="button" className={`icon-btn ${isSpeaking ? 'is-on' : ''}`} onClick={handlePronounce} aria-label={`Listen to ${word}`} title="Listen">
+          <Volume2 size={20} aria-hidden="true" />
+        </button>
+        <button type="button" className="icon-btn" onClick={handleCopy} aria-label={copied ? 'Copied' : 'Copy word and meaning'} title={copied ? 'Copied' : 'Copy'}>
+          {copied ? <Check size={20} aria-hidden="true" /> : <Copy size={20} aria-hidden="true" />}
+        </button>
+        <button type="button" className="btn btn-small" aria-pressed={isFavorite} onClick={handleFavoriteClick} disabled={loading}>
+          {isFavorite ? <BookmarkCheck size={18} aria-hidden="true" /> : <Bookmark size={18} aria-hidden="true" />}
+          {isFavorite ? 'Saved' : 'Save word'}
+        </button>
+      </div>
+
+      <button type="button" className="icon-btn slip-close" onClick={onClose} title="Close" aria-label="Close">
+        <X size={20} aria-hidden="true" />
+      </button>
+    </section>
   )
 }

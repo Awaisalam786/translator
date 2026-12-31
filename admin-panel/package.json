@@ -9,11 +9,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^6.0.1",
+    "@fontsource/literata": "^6.0.3",
+    "@fontsource/noto-nastaliq-urdu": "^6.0.1",
     "@supabase/supabase-js": "^2.110.8",
     "lucide-react": "^0.439.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "recharts": "^2.12.7"
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@types/react": "^18.3.3",

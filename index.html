@@ -3,12 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LexiRead - Interactive Book Reader & Smart Dictionary</title>
-    <meta name="description" content="Upload any book (EPUB, PDF, TXT) and click any single word to get instant dictionary meanings, audio pronunciations, translations, and flashcard practice." />
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Lexend:wght@300;400;500;600&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <title>Leselampe: read German books and tap any word</title>
+    <meta name="description" content="Open a German PDF or a photo of a page and tap any word to see it in English or Urdu. Save words and practise them. Free for 3 days." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Set the saved theme before the first paint
+      try { document.documentElement.dataset.theme = localStorage.getItem('leselampe_theme') || 'light' } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
