@@ -2,7 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Volume2, Bookmark, BookmarkCheck, X, Copy, Check } from 'lucide-react'
 import Meaning from './Meaning'
 import { translateWord, fetchSynonyms } from '../services/translationService'
-import { logWordLookup } from '../services/wordLookupService'
+import { logWordLookup, logWordSynonyms } from '../services/wordLookupService'
 
 // Where the word is now. The page may have scrolled or changed size since the tap.
 const pickedWordRect = () =>
@@ -50,6 +50,7 @@ export default function TranslationSlip({
       // 2. Fetch synonyms in book's original language (sourceLang)
       try {
         const synRes = await fetchSynonyms(word, sourceLang, sentenceContext)
+        logWordSynonyms({ word, sourceLang, synonyms: synRes })
         if (isMounted) {
           setSynonyms(synRes)
         }
