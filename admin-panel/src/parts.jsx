@@ -182,7 +182,7 @@ export function ColorField({ id, label, value, onChange }) {
 }
 
 export function BarPreview({ bar }) {
-  const background = bar.background_color || '#d97706'
+  const background = bar.background_color || '#dd2635'
   const text = bar.text_color || '#ffffff'
   const shown = readableOn(background, text)
   return (

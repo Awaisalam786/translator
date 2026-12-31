@@ -629,7 +629,7 @@ export default function App() {
               <TextField id="bar-link" label="Link" hint="(optional)" type="url" placeholder="https://" value={annBar.link_url || ''} onChange={(v) => setAnnBar({ ...annBar, link_url: v })} />
 
               <div className="two">
-                <ColorField id="bar-bg" label="Background" value={annBar.background_color || '#d97706'} onChange={(v) => setAnnBar({ ...annBar, background_color: v })} />
+                <ColorField id="bar-bg" label="Background" value={annBar.background_color || '#dd2635'} onChange={(v) => setAnnBar({ ...annBar, background_color: v })} />
                 <ColorField id="bar-ink" label="Text colour" value={annBar.text_color || '#ffffff'} onChange={(v) => setAnnBar({ ...annBar, text_color: v })} />
               </div>
 

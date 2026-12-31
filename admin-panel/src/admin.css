@@ -21,7 +21,7 @@ html { scroll-padding-bottom: calc(var(--bar) + 12px); }
   min-height: 100vh;
   min-height: 100dvh;
   padding: calc(var(--s4) + var(--sat)) calc(var(--s4) + var(--sar)) calc(var(--s4) + var(--sab)) calc(var(--s4) + var(--sal));
-  background: var(--glass);
+  background: var(--hero);
 }
 .login-form { width: 100%; max-width: 400px; padding: clamp(16px, 6vw, 24px); border-radius: var(--r-sheet); background: var(--page); }
 .login-note { grid-template-columns: minmax(0, 1fr); align-content: center; gap: var(--s4); background: var(--desk); text-align: center; }
@@ -129,10 +129,10 @@ html { scroll-padding-bottom: calc(var(--bar) + 12px); }
   margin: 0 auto;
   padding: var(--s3) var(--s4);
   border-radius: var(--r-control);
-  background: var(--ink);
-  color: var(--page);
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow);
   overflow-wrap: anywhere;
-  box-shadow: var(--shadow);
 }
 
 /* Dialogs on a phone on its side: use the height, keep clear of the camera */
