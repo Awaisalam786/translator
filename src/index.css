@@ -561,6 +561,10 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
   }
 }
 
+@media (min-width: 768px) and (min-height: 500px) and (pointer: fine) {
+  .slip-similar { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
 /* A phone on its side: the sheet is one line, at the very bottom */
 @media (max-height: 499px) and (min-width: 560px) {
   .slip {

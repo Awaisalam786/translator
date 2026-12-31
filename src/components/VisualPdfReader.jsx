@@ -609,8 +609,8 @@ export default function VisualPdfReader({
     const view = wrapperRef.current?.getBoundingClientRect()
     if (!view || !containerRef.current) return
     // Keeps the middle of the screen in the middle, and the top line on top
-    const spot = spotAt(view.left + view.width / 2, view.top)
-    zoomTo(+(effectiveScale + step).toFixed(2), { ...spot, fy: Math.max(0, spot.fy) })
+    const top = Math.max(view.top, containerRef.current.getBoundingClientRect().top)
+    zoomTo(+(effectiveScale + step).toFixed(2), spotAt(view.left + view.width / 2, top))
   }
 
   const fitTo = (mode) => {
