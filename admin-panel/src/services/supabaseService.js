@@ -146,7 +146,7 @@ export async function isSupabaseAdmin() {
 // ── Fetch Settings from Supabase ──────────────────────────────────────────────
 export async function fetchSupabaseSettings() {
   try {
-    const { data, error } = await supabase.from('settings').select('*').limit(1).single()
+    const { data, error } = await supabase.from('settings').select('*').order('id').limit(1).single()
     if (data && !error) {
       return {
         jazzCashNumber: data.jazz_cash_number || '0300-1234567',
@@ -163,22 +163,19 @@ export async function fetchSupabaseSettings() {
 }
 
 // ── Update Settings in Supabase ──────────────────────────────────────────────
+// Returns '' when saved, otherwise what went wrong
 export async function updateSupabaseSettings(settings) {
-  try {
-    const payload = {
-      jazz_cash_number: settings.jazzCashNumber,
-      jazz_cash_title: settings.jazzCashTitle,
-      easy_paisa_number: settings.easyPaisaNumber,
-      easy_paisa_title: settings.easyPaisaTitle,
-      subscription_fee: Number(settings.subscriptionFee)
-    }
+  const { data: row, error: readError } = await supabase.from('settings').select('id').order('id').limit(1).maybeSingle()
+  if (readError || !row) return readError?.message || 'The settings row is missing.'
 
-    const { error } = await supabase.from('settings').upsert([payload])
-    return !error
-  } catch (e) {
-    console.error('[Supabase] updateSettings error:', e)
-    return false
-  }
+  const { data, error } = await supabase.from('settings').update({
+    jazz_cash_number: settings.jazzCashNumber,
+    jazz_cash_title: settings.jazzCashTitle,
+    easy_paisa_number: settings.easyPaisaNumber,
+    easy_paisa_title: settings.easyPaisaTitle,
+    subscription_fee: Number(settings.subscriptionFee)
+  }).eq('id', row.id).select('id')
+  return error?.message || (data.length ? '' : 'Not saved. Is this login an admin?')
 }
 
 // ── Fetch & Generate Licenses in Supabase ────────────────────────────────────
@@ -230,11 +227,10 @@ export async function generateSupabaseLicense(type = '1 Month', userId = null) {
         status: data.status
       }
     }
+    return { error: error?.message || 'The key was not saved.' }
   } catch (e) {
-    console.error('[Supabase] generateLicense error:', e)
+    return { error: e.message }
   }
-
-  return { key, type, createdAt: new Date().toLocaleDateString(), status: 'Active' }
 }
 
 // ── Fetch & Manage Payments in Supabase ──────────────────────────────────────
@@ -262,41 +258,8 @@ export async function fetchSupabasePayments() {
 }
 
 export async function approveSupabasePayment(paymentId) {
-  const part1 = Math.random().toString(36).substring(2, 6).toUpperCase()
-  const part2 = Math.random().toString(36).substring(2, 6).toUpperCase()
-  const key = `LESE-${part1}-${part2}`
-
-  try {
-    // 1. Fetch payment to obtain the student's user_id
-    const { data: payment } = await supabase
-      .from('payments')
-      .select('user_id')
-      .eq('id', paymentId)
-      .single()
-
-    const userId = payment?.user_id || null
-
-    const expiresAt = new Date()
-    expiresAt.setDate(expiresAt.getDate() + 30) // 30 Days Access
-
-    // 2. Update payment status to Approved
-    await supabase.from('payments').update({ status: 'Approved', generated_key: key }).eq('id', paymentId)
-
-    // 3. Insert license LINKED TO user_id
-    await supabase.from('licenses').insert([{
-      key,
-      user_id: userId,
-      type: '1 Month',
-      status: 'Active',
-      created_at: new Date().toISOString(),
-      expires_at: expiresAt.toISOString()
-    }])
-
-    return { success: true, key }
-  } catch (e) {
-    console.error('[Supabase] approvePayment error:', e)
-  }
-  return { success: false }
+  const { data, error } = await supabase.rpc('approve_payment', { p_payment_id: paymentId })
+  return error ? { success: false, error: error.message } : { success: true, key: data }
 }
 
 // ── Fetch & Publish Announcements in Supabase ───────────────────────────────
@@ -417,17 +380,10 @@ export async function updateSupabaseAnnouncementBar(annData) {
     localStorage.setItem('leselampe_announcement_live_config', JSON.stringify(payload))
   } catch (e) {}
 
-  try {
-    const { data, error } = await supabase
-      .from('site_announcements')
-      .upsert([payload], { onConflict: 'id' })
-      .select()
-      .single()
-
-    if (!error) return { success: true, data }
-  } catch (e) {
-    console.error('[Supabase] updateAnnouncementBar error:', e)
-  }
-
-  return { success: true, data: payload }
+  const { data, error } = await supabase
+    .from('site_announcements')
+    .upsert([payload], { onConflict: 'id' })
+    .select()
+    .single()
+  return error ? { success: false, error: error.message } : { success: true, data }
 }
