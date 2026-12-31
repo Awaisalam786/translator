@@ -50,7 +50,6 @@ export default function VisualPdfReader({
   const [textItems, setTextItems] = useState([])
   const [isOcrScanning, setIsOcrScanning] = useState(false)
   const [noWordsFound, setNoWordsFound] = useState(false)
-  const [tapScanningPos, setTapScanningPos] = useState(null)
   const [selectedWordToken, setSelectedWordToken] = useState(null)
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 })
   // The page and the width the word boxes were measured for. While a new zoom is being
@@ -201,7 +200,6 @@ export default function VisualPdfReader({
   // Clear active word highlight when page changes
   useEffect(() => {
     setSelectedWordToken(null)
-    setTapScanningPos(null)
   }, [currentPage])
 
   // ── Render PDF Page to Canvas & Extract Interactive Words ─────────────────
@@ -390,7 +388,6 @@ export default function VisualPdfReader({
     const rect = canvas.getBoundingClientRect()
 
     setSelectedWordToken(token)
-    setTapScanningPos(null)
 
     const clickRect = {
       left: rect.left + token.x * stretch,
@@ -425,7 +422,6 @@ export default function VisualPdfReader({
 
     // INSTANT TAP-TO-OCR FALLBACK: For Scanned / Image PDFs ("Pixel Words")
     logMobileDebug(`[VisualPdfReader] Tap at (${Math.round(domX)}, ${Math.round(domY)}) - running Instant Tap OCR...`)
-    setTapScanningPos({ x: domX, y: domY })
 
     const source = ocrCanvasRef.current || canvas
     const pixelsPerCssPixel = source.width / rect.width
@@ -435,7 +431,6 @@ export default function VisualPdfReader({
         new Promise((_, reject) => setTimeout(() => reject(new Error('Tap OCR timeout')), 12000))
       ])
 
-      setTapScanningPos(null)
       if (cropToken && cropToken.word) {
         setTextItems(prev => {
           const exists = prev.some(t => t.word === cropToken.word && Math.abs(t.x - cropToken.x) < 25 && Math.abs(t.y - cropToken.y) < 25)
@@ -446,7 +441,6 @@ export default function VisualPdfReader({
         logMobileDebug(`[VisualPdfReader] Tap at (${Math.round(domX)}, ${Math.round(domY)}) detected no text.`)
       }
     } catch (e) {
-      setTapScanningPos(null)
       logMobileDebug(`⚠️ [VisualPdfReader] Tap OCR notice: ${e.message}`)
     }
   }, [textItems, selectToken, sourceLang, stretch, wordsShown])
@@ -707,9 +701,6 @@ export default function VisualPdfReader({
               </div>
             )}
 
-            {tapScanningPos && (
-              <div className="pdf-tap" style={{ left: `${tapScanningPos.x}px`, top: `${tapScanningPos.y}px` }} />
-            )}
 
             {pageLoading && (
               <div className="pdf-loading"><Loader2 size={28} className="spin" aria-hidden="true" /></div>
