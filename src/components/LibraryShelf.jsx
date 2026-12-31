@@ -797,12 +797,14 @@ export default function LibraryShelf({ onSelectBook, onOpenDeck, onOpenAdminPane
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
+          flexWrap: 'wrap',
           gap: '10px',
           fontSize: '0.82rem',
           color: storageInfo.isWarning ? '#f59e0b' : '#64748b'
         }}>
           <HardDrive size={15} color="#d97706" />
           <span>{storageInfo.message}</span>
+          <span>· Some translations: <a href="https://en.wiktionary.org" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Wiktionary</a>, CC BY-SA 4.0</span>
         </footer>
       )}
     </div>

@@ -1,5 +1,6 @@
 import { logMobileDebug } from '../components/DebugOverlay'
 import { supabase } from './announcementService'
+import { lookUpEnglish } from './wiktionary'
 import { findInDictionary, addToDictionary } from './dictionaryStore'
 
 // Translation, Synonyms & Pronunciation Pipeline
@@ -81,7 +82,21 @@ export async function translateWord(word, sourceLang = 'de', targetLang = 'en', 
     logMobileDebug(`⚠️ [TranslationService] Google failed for "${cleanWord}": ${err.message}`)
   }
 
-  // 3. Optional backup for when Google blocks the browser. Off until it is set up in Vercel.
+  // 3. Google sometimes refuses. Wiktionary answers for English.
+  if (targetLang === 'en') {
+    try {
+      const meaning = await lookUpEnglish(cleanWord, sourceLang)
+      if (meaning) {
+        translationCache.set(cacheKey, meaning)
+        addToDictionary(cleanWord, meaning, sourceLang, targetLang).catch(() => {})
+        return meaning
+      }
+    } catch (err) {
+      logMobileDebug(`⚠️ [TranslationService] Wiktionary failed for "${cleanWord}": ${err.message}`)
+    }
+  }
+
+  // 4. Optional backup for when Google blocks the browser. Off until it is set up in Vercel.
   try {
     const translated = await translateInContext(cleanWord, sourceLang, targetLang, sentenceContext)
     if (translated) {
