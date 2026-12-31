@@ -71,6 +71,8 @@ a.ticker-text { text-decoration: underline; }
 }
 .auth-hero .brand .shade { fill: var(--brand); }
 .auth-hero .brand .stem { stroke: var(--ink); }
+.auth-hero .brand { gap: var(--s3); font-size: var(--text-xl); }
+.auth-hero .brand svg { width: 48px; height: 48px; }
 .auth-hero h1 { max-width: 22em; font-size: var(--text-l); font-weight: 500; line-height: 1.4; text-wrap: pretty; }
 
 .example { display: grid; gap: var(--s2); }
