@@ -214,7 +214,8 @@ a.ticker-text { text-decoration: underline; }
   border-radius: var(--r-control);
   background: var(--page);
 }
-.continue-actions .btn { padding-inline: 14px; }
+.continue-actions .btn { min-width: 0; padding-inline: 14px; }
+@media (max-width: 399px) { .continue-actions .btn { padding-inline: 8px; } }
 .continue-text { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
 .stretch span {
   display: -webkit-box;
@@ -223,7 +224,7 @@ a.ticker-text { text-decoration: underline; }
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.continue-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: auto; padding-top: var(--s2); }
+.continue-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: auto; padding-top: var(--s2); }
 .continue-actions > * { position: relative; z-index: 1; }
 .delete-book { color: var(--ink-soft); }
 @media (hover: hover) { .delete-book:hover { color: var(--danger); } }
