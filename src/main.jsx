@@ -41,6 +41,12 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import './index.css'
 
+// The keyboard makes the page shorter. Keep the field that is being typed in on screen.
+window.addEventListener('resize', () => {
+  const field = document.activeElement
+  if (field?.matches('input, textarea')) field.scrollIntoView({ block: 'nearest' })
+})
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

@@ -19,6 +19,7 @@ import ThemeSettingsModal from './components/ThemeSettingsModal'
 import AnnouncementTicker from './components/AnnouncementTicker'
 import LoadBoundary from './components/LoadBoundary'
 import { initStorage } from './services/storageService'
+import { useBackToClose } from './utils/backToClose'
 
 // PDF and photo code is large, so it is loaded after the library is on screen
 const ReaderView = lazy(() => import('./readingTools'))
@@ -30,6 +31,10 @@ export default function App() {
   const [activeBook, setActiveBook] = useState(null)
   const [showDeckModal, setShowDeckModal] = useState(false)
   const [showThemeModal, setShowThemeModal] = useState(false)
+
+  useBackToClose(activeBook !== null, () => setActiveBook(null))
+  useBackToClose(showDeckModal, () => setShowDeckModal(false))
+  useBackToClose(showThemeModal, () => setShowThemeModal(false))
 
   // Reading Theme state ('dark' | 'sepia' | 'light' | 'forest')
   const [currentTheme, setCurrentTheme] = useState(() => {

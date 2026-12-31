@@ -65,7 +65,7 @@ function PasswordField({ id, label, hint, ...input }) {
     <div className="field">
       <label htmlFor={id}>{label} {hint && <span className="hint">{hint}</span>}</label>
       <div className="input-row">
-        <input id={id} className="input" type={shown ? 'text' : 'password'} required {...input} />
+        <input id={id} className="input" type={shown ? 'text' : 'password'} required autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go" {...input} />
         <button type="button" aria-pressed={shown} aria-label={shown ? 'Hide password' : 'Show password'} onClick={() => setShown(!shown)}>
           {shown ? 'Hide' : 'Show'}
         </button>
@@ -117,11 +117,11 @@ export function SignInScreen({
           <form className="form" onSubmit={onSubmit}>
             {mode === 'signup' && (
               <>
-                <Field id="auth-name" label="Full name" type="text" required autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
-                <Field id="auth-phone" label="Mobile number" hint="(optional)" type="tel" autoComplete="tel" placeholder="0300 1234567" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                <Field id="auth-name" label="Full name" type="text" required autoComplete="name" autoCapitalize="words" spellCheck={false} enterKeyHint="next" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                <Field id="auth-phone" label="Mobile number" hint="(optional)" type="tel" autoComplete="tel" enterKeyHint="next" placeholder="0300 1234567" value={phone} onChange={(e) => setPhone(e.target.value)} />
               </>
             )}
-            <Field id="auth-email" label="Email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Field id="auth-email" label="Email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} required autoComplete="email" enterKeyHint={mode === 'forgot' ? 'send' : 'next'} value={email} onChange={(e) => setEmail(e.target.value)} />
             {mode !== 'forgot' && (
               <PasswordField
                 id="auth-password" label="Password" hint={mode === 'signup' ? '(at least 6 characters)' : ''}
@@ -242,8 +242,8 @@ export function PaymentScreen({ settings, submitted, submitting, errorMsg, provi
                   ))}
                 </div>
               </div>
-              <Field id="pay-phone" label="Number you paid from" type="tel" required autoComplete="tel" placeholder="0300 1234567" value={phone} onChange={(e) => setPhone(e.target.value)} />
-              <Field id="pay-trx" label="Transaction ID" hint="(in the message from JazzCash or EasyPaisa)" type="text" required autoComplete="off" value={trxId} onChange={(e) => setTrxId(e.target.value)} />
+              <Field id="pay-phone" label="Number you paid from" type="tel" required autoComplete="tel" enterKeyHint="next" placeholder="0300 1234567" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Field id="pay-trx" label="Transaction ID" hint="(in the message from JazzCash or EasyPaisa)" type="text" required autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" value={trxId} onChange={(e) => setTrxId(e.target.value)} />
               {errorMsg && <div className="notice notice-error" role="alert"><AlertCircle size={20} aria-hidden="true" /><span>{errorMsg}</span></div>}
               <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>{submitting ? 'Sending…' : 'Send payment details'}</button>
             </form>

@@ -74,12 +74,12 @@ export default function ProfileModal({ userProfile, onSaveProfile, onClose }) {
 
         <div className="field">
           <label htmlFor="profile-name">Full name</label>
-          <input id="profile-name" className="input" type="text" required autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          <input id="profile-name" className="input" type="text" required autoComplete="name" autoCapitalize="words" spellCheck={false} enterKeyHint="next" value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </div>
 
         <div className="field">
           <label htmlFor="profile-phone">Mobile number <span className="hint">(optional)</span></label>
-          <input id="profile-phone" className="input" type="tel" autoComplete="tel" placeholder="0300 1234567" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
+          <input id="profile-phone" className="input" type="tel" autoComplete="tel" enterKeyHint="done" placeholder="0300 1234567" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
         </div>
 
         {errorMsg && <p className="notice notice-error" role="alert">{errorMsg}</p>}
