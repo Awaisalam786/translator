@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { BookOpen, ShieldCheck, Mail, Lock, ArrowRight, RefreshCw, CheckCircle2, Clock, DollarSign, AlertCircle } from 'lucide-react'
 import { getPaymentSettings } from '../services/licenseService'
@@ -95,6 +95,7 @@ export default function StudentAuthGate({ children }) {
       if (session?.user) {
         verifyUserTrialAndAccess(session.user)
       } else {
+        verifiedUserIdRef.current = null
         setHasActiveAccess(false)
         setUserProfile(null)
         setLoading(false)
@@ -106,8 +107,12 @@ export default function StudentAuthGate({ children }) {
   }, [])
 
   // Verify 3-Day Trial & License Status
+  // Supabase reports SIGNED_IN again each time the tab gets focus. For the same user,
+  // check quietly: the loading screen would close the book they are reading.
+  const verifiedUserIdRef = useRef(null)
   const verifyUserTrialAndAccess = async (user) => {
-    setCheckingAccess(true)
+    if (verifiedUserIdRef.current !== user.id) setCheckingAccess(true)
+    verifiedUserIdRef.current = user.id
     console.log('[AuthGate] Verifying trial & access for User ID:', user.id, 'Email:', user.email)
     try {
       // 1. Fetch Profile for trial_started_at & full_name
@@ -126,7 +131,7 @@ export default function StudentAuthGate({ children }) {
       const diffTime = now.getTime() - trialStart.getTime()
       const diffDays = diffTime / (1000 * 3600 * 24)
 
-      const remaining = Math.max(0, Math.ceil(3 - diffDays))
+      const remaining = Math.min(3, Math.max(0, Math.ceil(3 - diffDays)))
       setTrialDaysLeft(remaining)
       console.log('[AuthGate] Trial Started At:', profile?.trial_started_at, '| Days Elapsed:', diffDays.toFixed(2), '| Remaining:', remaining)
 
