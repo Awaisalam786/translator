@@ -153,6 +153,7 @@ export async function processBookUpload({ files, isPhotosMode = false, onProgres
     try {
       const loadingTask = pdfjsLib.getDocument({
         data: arrayBuffer.slice(0),
+        wasmUrl: `${window.location.origin}/wasm/`, // needed to draw the cover of a scanned book
         disableWorker: true,
         disableStream: true,
         disableAutoFetch: false,

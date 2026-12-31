@@ -11,6 +11,9 @@ try {
   pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker
 } catch (e) {}
 
+// About 215 dpi for an A4 page
+const OCR_PAGE_WIDTH = 1800
+
 const getLocalOrigin = () => {
   if (typeof window !== 'undefined' && window.location && window.location.origin) {
     return window.location.origin
@@ -44,6 +47,7 @@ export default function VisualPdfReader({
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 })
 
   const renderTaskRef = useRef(null)
+  const ocrCanvasRef = useRef(null) // sharp copy of a scanned page, for OCR only
   const pointerDownPosRef = useRef({ x: 0, y: 0, time: 0 })
 
   // ── Load PDF Document ─────────────────────────────────────────────────────
@@ -76,6 +80,9 @@ export default function VisualPdfReader({
         cMapUrl: `${origin}/cmaps/`,
         cMapPacked: true,
         standardFontDataUrl: `${origin}/standard_fonts/`,
+        // Decoders for scanned pages (CCITT, JBIG2, JPEG 2000). Without them the text
+        // of a scanned book is missing. Copied from node_modules/pdfjs-dist/wasm.
+        wasmUrl: `${origin}/wasm/`,
         disableStream: true,
         disableAutoFetch: false,
         isEvalSupported: true
@@ -170,6 +177,7 @@ export default function VisualPdfReader({
     let cancelled = false
     setPageLoading(true)
     setIsOcrScanning(false)
+    ocrCanvasRef.current = null
 
     async function render() {
       try {
@@ -261,7 +269,18 @@ export default function VisualPdfReader({
           // Eagerly warm up tap worker so on-demand taps respond in milliseconds
           getTapWorker(sourceLang).catch(() => {})
 
-          recognizePageWithCache(bookId, currentPage, canvas, dpr, sourceLang)
+          // The screen copy is too small to read reliably, so OCR gets its own sharp one
+          const renderForOcr = async () => {
+            const ocrViewport = page.getViewport({ scale: OCR_PAGE_WIDTH / page.getViewport({ scale: 1 }).width })
+            const ocrCanvas = document.createElement('canvas')
+            ocrCanvas.width = Math.floor(ocrViewport.width)
+            ocrCanvas.height = Math.floor(ocrViewport.height)
+            await page.render({ canvasContext: ocrCanvas.getContext('2d'), viewport: ocrViewport }).promise
+            if (!cancelled) ocrCanvasRef.current = ocrCanvas
+            return ocrCanvas
+          }
+
+          recognizePageWithCache(bookId, currentPage, renderForOcr, cssWidth, cssHeight, sourceLang)
             .then(ocrTokens => {
               if (cancelled) return
               setIsOcrScanning(false)
@@ -343,10 +362,11 @@ export default function VisualPdfReader({
     logMobileDebug(`[VisualPdfReader] Tap at (${Math.round(domX)}, ${Math.round(domY)}) - running Instant Tap OCR...`)
     setTapScanningPos({ x: domX, y: domY })
 
-    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2.5))
+    const source = ocrCanvasRef.current || canvas
+    const pixelsPerCssPixel = source.width / rect.width
     try {
       const cropToken = await Promise.race([
-        recognizeTapCrop(canvas, domX, domY, dpr, sourceLang),
+        recognizeTapCrop(source, domX, domY, pixelsPerCssPixel, sourceLang),
         new Promise((_, reject) => setTimeout(() => reject(new Error('Tap OCR timeout')), 12000))
       ])
 

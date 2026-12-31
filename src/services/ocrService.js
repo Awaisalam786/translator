@@ -10,6 +10,11 @@ const getLangPath = () => {
   return './public'
 }
 
+const MIN_WORD_CONFIDENCE = 40
+
+// Drops everything around the letters and digits, such as "|", "®" or quotes
+const cleanOcrWord = (text) => text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}\p{M}]+$/gu, '')
+
 let tapWorkerInstance = null
 let tapWorkerPromise = null
 let pageWorkerInstance = null
@@ -148,16 +153,13 @@ export async function getPageWorker(lang = 'deu') {
 }
 
 /**
- * Recognize an entire canvas page with Normalized Coordinates & IndexedDB caching.
- * Normalized coordinates ensure 100% alignment across any zoom scale and devicePixelRatio.
+ * Recognize a whole page. renderPage() gives a sharp canvas and is only called when
+ * the page is not cached. Coordinates are stored as fractions of the page, so they fit any zoom.
  */
-export async function recognizePageWithCache(bookId, pageNum, canvas, dpr = 1, lang = 'deu') {
-  if (!canvas || canvas.width === 0 || canvas.height === 0) return []
-
+export async function recognizePageWithCache(bookId, pageNum, renderPage, cssWidth, cssHeight, lang = 'deu') {
   const targetLang = normalizeOcrLang(lang)
-  const cacheKey = `ocr_tokens_v2_${bookId || 'pdf'}_p${pageNum}`
-  const cssWidth = Math.floor(canvas.width / dpr)
-  const cssHeight = Math.floor(canvas.height / dpr)
+  // v3: older entries were read from pages whose text was missing or too small
+  const cacheKey = `ocr_tokens_v3_${bookId || 'pdf'}_p${pageNum}`
 
   // 1. Check IndexedDB cache for instant 0ms retrieval
   try {
@@ -188,23 +190,9 @@ export async function recognizePageWithCache(bookId, pageNum, canvas, dpr = 1, l
   if (!worker) return []
 
   try {
-    // For fast OCR without stalling on ultra-high-resolution canvases, limit max dimension to 1400px
-    let ocrInput = canvas
-    let ocrW = canvas.width
-    let ocrH = canvas.height
-
-    const maxDim = 1400
-    if (canvas.width > maxDim || canvas.height > maxDim) {
-      const scale = Math.min(maxDim / canvas.width, maxDim / canvas.height)
-      ocrW = Math.round(canvas.width * scale)
-      ocrH = Math.round(canvas.height * scale)
-      const scaleCanvas = document.createElement('canvas')
-      scaleCanvas.width = ocrW
-      scaleCanvas.height = ocrH
-      const sCtx = scaleCanvas.getContext('2d')
-      sCtx.drawImage(canvas, 0, 0, ocrW, ocrH)
-      ocrInput = scaleCanvas
-    }
+    const ocrInput = await renderPage()
+    const ocrW = ocrInput.width
+    const ocrH = ocrInput.height
 
     const result = await worker.recognize(ocrInput, {}, { blocks: true })
     const rawWords = extractWordsFromTesseractResult(result)
@@ -212,8 +200,9 @@ export async function recognizePageWithCache(bookId, pageNum, canvas, dpr = 1, l
 
     for (const w of rawWords) {
       const rawText = (w.text || '').trim()
-      const clean = rawText.replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, '').trim()
-      if (!clean || clean.length < 1) continue
+      const clean = cleanOcrWord(rawText)
+      // Low confidence is nearly always a pattern in a photo or drawing, not a word
+      if (!clean || w.confidence < MIN_WORD_CONFIDENCE) continue
 
       const bbox = w.bbox || { x0: 0, y0: 0, x1: 50, y1: 20 }
       const normX = bbox.x0 / ocrW
@@ -300,8 +289,8 @@ export async function recognizeTapCrop(canvas, domX, domY, dpr = 1, lang = 'deu'
 
     for (const w of words) {
       const raw = (w.text || '').trim()
-      const clean = raw.replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, '').trim()
-      if (!clean || clean.length < 1) continue
+      const clean = cleanOcrWord(raw)
+      if (!clean) continue
 
       const bbox = w.bbox || { x0: 0, y0: 0, x1: cropW, y1: cropH }
       const dx = Math.max(bbox.x0 - localCenterX, 0, localCenterX - bbox.x1)
