@@ -77,11 +77,15 @@ export default function TranslationSlip({
 
     const place = () => {
       slip.style.left = slip.style.top = slip.style.maxHeight = ''
-      if (!wide.matches) return
       const rect = pickedWordRect() || targetRect
       if (!rect) return
-      const { width, height } = slip.getBoundingClientRect()
       const area = main.getBoundingClientRect()
+      if (!wide.matches) {
+        // However long the answer is, the word keeps a strip of the page
+        slip.style.maxHeight = `${Math.max(150, area.height - rect.height - 28)}px`
+        return
+      }
+      const { width, height } = slip.getBoundingClientRect()
       const roomAbove = rect.top - 16 - area.top
       const roomBelow = area.bottom - rect.bottom - 16
       const below = height <= roomBelow || (height > roomAbove && roomBelow >= roomAbove)
@@ -111,9 +115,9 @@ export default function TranslationSlip({
 
     // Runs once now, again when the answer makes the popup taller, and when the phone is turned
     const update = () => {
+      place()
       // Room to scroll the last lines out from under the sheet
       reader.style.setProperty('--slip-room', wide.matches ? '0px' : `${Math.ceil(slip.offsetHeight) + 28}px`)
-      place()
       reveal()
     }
     const watch = new ResizeObserver(update)
@@ -137,6 +141,10 @@ export default function TranslationSlip({
   }, [onClose])
 
   if (!word) return null
+
+  // A long word, or text the reader has made larger, does not fit beside the buttons
+  const letter = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const ownLine = word.length * letter > 230 || letter > 20
 
   // ── Pronunciation ─────────────────────────────────────────────────────────
   const handlePronounce = (e) => {
@@ -195,7 +203,7 @@ export default function TranslationSlip({
 
   // DOM order is word, then meaning. The styles put the meaning on top.
   return (
-    <section ref={slipRef} className={`slip ${word.length > 14 ? 'has-long-word' : ''}`} aria-label={`Meaning of ${word}`}>
+    <section ref={slipRef} className={`slip ${ownLine ? 'has-long-word' : ''}`} aria-label={`Meaning of ${word}`}>
       <span className="slip-word book-text" lang={sourceLang}>{word}</span>
 
       <div className={`slip-meaning ${translation?.length > 48 ? 'is-long' : ''}`} aria-live="polite">

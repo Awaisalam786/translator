@@ -68,6 +68,7 @@ export default function VisualPdfReader({
   const pinchRef = useRef(null)
   const pinchedRef = useRef(false)
   const tapTimerRef = useRef(null)
+  const lastScrollRef = useRef(0)
 
   // ── Load PDF Document ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -464,14 +465,16 @@ export default function VisualPdfReader({
 
   // The word is looked up on click, not here: a popup that opened now would be under the
   // finger when the click arrives, and one of its buttons would be pressed.
-  // A finger that rests on the word gets no click, so that case is handled here.
+  // The browser sends no click for a finger that rests on the word, or for a tap soon after
+  // a swipe. Those are handled here, but a tap that only stops a moving page is not a lookup.
   const handlePointerUp = (e) => {
     const down = pointerDownPosRef.current
     if (!e.isPrimary || !down.touch) return
     down.upX = e.clientX
     down.upY = e.clientY
     const still = Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 12
-    if (Date.now() - down.time > 300 && still && !pinchedRef.current) {
+    const wasMoving = down.time - lastScrollRef.current < 120
+    if (still && !wasMoving && !pinchedRef.current) {
       clearTimeout(tapTimerRef.current)
       tapTimerRef.current = setTimeout(() => handleTapOnPage(down.upX, down.upY), 80)
     }
@@ -651,7 +654,7 @@ export default function VisualPdfReader({
         </div>
       )}
 
-      <div ref={wrapperRef} className="pdf-scroll">
+      <div ref={wrapperRef} className="pdf-scroll" onScroll={() => { lastScrollRef.current = Date.now() }}>
         {pdfError ? (
           <div className="centered" role="alert">
             <h2>This PDF did not open</h2>
