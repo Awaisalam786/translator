@@ -26,7 +26,7 @@ const ReaderView = lazy(() => import('./readingTools'))
 const DECK_STORAGE_KEY = 'leselampe_deck'
 const THEME_STORAGE_KEY = 'leselampe_theme'
 
-export default function App({ isPremium = false }) {
+export default function App() {
   const [activeBook, setActiveBook] = useState(null)
   const [showDeckModal, setShowDeckModal] = useState(false)
   const [showThemeModal, setShowThemeModal] = useState(false)
@@ -109,7 +109,7 @@ export default function App({ isPremium = false }) {
   return (
     <StudentAuthGate>
       <div className={activeBook === null ? 'app' : 'app app-reading'}>
-        <AnnouncementTicker isReaderView={activeBook !== null} isPremium={isPremium} />
+        <AnnouncementTicker isReaderView={activeBook !== null} />
         {activeBook === null ? (
           <LibraryShelf
             onSelectBook={(book) => setActiveBook(book)}

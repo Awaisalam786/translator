@@ -335,8 +335,8 @@ export async function fetchSupabaseAnnouncementBar() {
 
   return {
     id: 'default_announcement',
-    announcement_text: '🎉 Welcome to LeseLampe! Read German books & tap any word for instant translations.',
-    message: '🎉 Welcome to LeseLampe! Read German books & tap any word for instant translations.',
+    announcement_text: '🎉 Welcome to Leselampe! Read German books & tap any word for instant translations.',
+    message: '🎉 Welcome to Leselampe! Read German books & tap any word for instant translations.',
     enabled: true,
     is_active: true,
     speed: 'normal',

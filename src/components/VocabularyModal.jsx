@@ -61,11 +61,10 @@ export default function VocabularyModal({
       ? getDisplayTranslation(currentQuizItem)
       : currentQuizItem.word
 
-    const inputClean = userAnswer.trim().toLowerCase()
-    const expectedClean = expected.trim().toLowerCase()
-
-    // Fuzzy check (exact match or substring)
-    const match = inputClean === expectedClean || expectedClean.includes(inputClean) || inputClean.includes(expectedClean)
+    // "lock, padlock; castle": any one meaning counts, but it has to be a whole meaning
+    const tidy = (text) => text.toLowerCase().replace(/\([^)]*\)/g, '').replace(/^(to|the|a|an|der|die|das)\s+/, '').replace(/[.!?۔]/g, '').trim()
+    const answer = tidy(userAnswer.trim())
+    const match = answer !== '' && [expected, ...expected.split(/[,;،؛/]/)].some(meaning => tidy(meaning.trim()) === answer)
 
     setIsCorrect(match)
     if (match) {

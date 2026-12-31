@@ -1,12 +1,9 @@
 import React, { createContext, useState, useEffect, useRef } from 'react'
-import { createClient } from '@supabase/supabase-js'
 import { Loader2 } from 'lucide-react'
 import { fetchPaymentSettings } from '../services/licenseService'
-import { SignInScreen, PaymentScreen } from './AuthScreens'
+import { supabase } from '../services/announcementService'
+import { SignInScreen, NewPasswordScreen, PaymentScreen } from './AuthScreens'
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://xyzcompany.supabase.co'
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy_key'
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 
 // Never show a number that is missing or still the example from the setup: money would go astray
 const EXAMPLE_NUMBER = '03001234567'
@@ -23,6 +20,8 @@ export const AccessContext = createContext({ trialDaysLeft: 0, isPremium: false 
 export default function StudentAuthGate({ children }) {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
+  // Set when someone arrives from the reset link in their email
+  const [choosingPassword, setChoosingPassword] = useState(() => window.location.hash.includes('type=recovery'))
   const [authMode, setAuthMode] = useState('login') // 'login' | 'signup' | 'forgot'
 
   // Form Inputs
@@ -116,7 +115,8 @@ export default function StudentAuthGate({ children }) {
     })
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setChoosingPassword(true)
       setSession(session)
       if (session?.user) {
         verifyUserTrialAndAccess(session.user)
@@ -278,12 +278,20 @@ export default function StudentAuthGate({ children }) {
     setErrorMsg('')
     setSuccessMsg('')
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email)
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
     if (error) {
       setErrorMsg(error.message)
     } else {
       setSuccessMsg('We sent a reset link to your email. If you cannot find it, look in the spam folder.')
     }
+  }
+
+  // Save the new password after a reset link. Returns '' when saved, or what went wrong.
+  const handleNewPassword = async (newPassword) => {
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (error) return error.message
+    setChoosingPassword(false)
+    return ''
   }
 
   // Submit Payment Proof
@@ -377,6 +385,8 @@ export default function StudentAuthGate({ children }) {
       />
     )
   }
+
+  if (choosingPassword) return <NewPasswordScreen onSave={handleNewPassword} onCancel={() => setChoosingPassword(false)} />
 
   if (!hasActiveAccess) {
     return (

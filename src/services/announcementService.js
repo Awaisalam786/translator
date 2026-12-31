@@ -52,8 +52,7 @@ export async function fetchActiveAnnouncement() {
     console.warn('[AnnouncementService] Supabase fetch error:', e)
   }
 
-  // Active default fallback
-  return getDefaultAnnouncementData()
+  return null // the admin has not written one yet
 }
 
 /**
@@ -65,7 +64,7 @@ export function formatAnnouncementData(data) {
 
   return {
     id: data.id || 'default_announcement',
-    text: data.announcement_text || data.message || '🎉 Welcome to LeseLampe! Read German books & tap any word for instant translations.',
+    text: data.announcement_text || data.message || '',
     enabled: data.enabled !== undefined ? Boolean(data.enabled) : Boolean(data.is_active),
     speed: speedKey,
     speedDuration: duration,
@@ -79,26 +78,6 @@ export function formatAnnouncementData(data) {
     icon: data.icon || '📢',
     linkUrl: data.link_url || '',
     updatedAt: data.updated_at || new Date().toISOString()
-  }
-}
-
-export function getDefaultAnnouncementData() {
-  return {
-    id: 'default_announcement',
-    text: '🎉 Welcome to LeseLampe! Read German books & tap any word for instant translations.',
-    enabled: true,
-    speed: 'normal',
-    speedDuration: '20s',
-    backgroundColor: '#d97706',
-    textColor: '#ffffff',
-    fontSize: '14px',
-    fontWeight: '600',
-    pauseOnHover: true,
-    loop: true,
-    showIcon: true,
-    icon: '📢',
-    linkUrl: '',
-    updatedAt: 'initial'
   }
 }
 

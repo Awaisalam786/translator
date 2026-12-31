@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useContext } from 'react'
 import { ExternalLink, X } from 'lucide-react'
 import {
   fetchActiveAnnouncement,
@@ -7,12 +7,14 @@ import {
   isAnnouncementDismissed,
   dismissAnnouncement
 } from '../services/announcementService'
+import { AccessContext } from './StudentAuthGate'
 import { readableOn } from '../utils/contrast'
 
 // Closing hides this message only. A new text shows the line again.
 const versionOf = (a) => `${a.text}|${a.linkUrl}`
 
-export default function AnnouncementTicker({ isReaderView = false, isPremium = false }) {
+export default function AnnouncementTicker({ isReaderView = false }) {
+  const { isPremium } = useContext(AccessContext)
   const [announcement, setAnnouncement] = useState(null)
   const [closed, setClosed] = useState('')
 

@@ -94,7 +94,7 @@ export default function App() {
 
   const [annBar, setAnnBar] = useState({
     id: 'default_announcement',
-    message: '🎉 Welcome to LeseLampe! Read German books & tap any word for instant translations.',
+    message: '🎉 Welcome to Leselampe! Read German books & tap any word for instant translations.',
     is_active: true,
     background_color: '#d97706',
     text_color: '#ffffff',

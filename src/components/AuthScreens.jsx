@@ -171,6 +171,35 @@ function AccountLine({ name, number, owner }) {
   )
 }
 
+export function NewPasswordScreen({ onSave, onCancel }) {
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(await onSave(password))
+    setBusy(false)
+  }
+
+  return (
+    <main className="pay">
+      <div className="pay-head"><Brand /></div>
+      <h1>Choose a new password</h1>
+      <form className="form" onSubmit={submit}>
+        {error && <p className="notice notice-error" role="alert">{error}</p>}
+        <PasswordField
+          id="new-password" label="New password" hint="(at least 6 characters)" minLength={6}
+          autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)}
+        />
+        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Saving…' : 'Save new password'}</button>
+        <button type="button" className="link-btn" onClick={onCancel}>Keep my old password</button>
+      </form>
+    </main>
+  )
+}
+
 export function PaymentScreen({ settings, submitted, submitting, errorMsg, provider, setProvider, phone, setPhone, trxId, setTrxId, onSubmit, onSignOut }) {
   return (
     <main className="pay">
