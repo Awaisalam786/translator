@@ -2,9 +2,27 @@
    Edit src/styles/ui.css, then run "npm run sync:styles" to copy it to the admin panel
    (the panel is deployed on its own, so it needs its own copy). */
 
-@import '@fontsource/atkinson-hyperlegible/latin-400.css';
-@import '@fontsource/atkinson-hyperlegible/latin-700.css';
+/* Fonts, all bundled with the app (no requests to Google).
+   Inter: the sans for every screen, weights 400/500/600/700.
+   Literata: the serif for book text only, one weight (500).
+   Noto Nastaliq Urdu is loaded on demand by the components that show Urdu.
+   Each font file is downloaded only when a weight is first used. */
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
 @import '@fontsource/literata/latin-500.css';
+
+/* Fallback with the same width and height as Inter, so the text does not jump
+   when Inter arrives. Arial (or Liberation Sans on Linux) is the stand-in. */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica');
+  size-adjust: 107.6%;
+  ascent-override: 90.5%;
+  descent-override: 22.6%;
+  line-gap-override: 0%;
+}
 
 /* ── Tokens ─────────────────────────────────────────────────────────────── */
 
@@ -50,16 +68,40 @@
 }
 
 :root {
-/* Type. Sans is the app talking. Serif is the book talking. */
-  --sans: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+/* ── Type ───────────────────────────────────────────────────────────────
+   Families. Sans is the app talking (menus, buttons, labels, headings).
+   Serif is the book talking (book text, book titles, the German sample).
+   Urdu has its own Nastaliq face, because Latin faces cannot join its script.
+   Inter and Literata both have the full Latin set used by German (ä ö ü ß). */
+  --sans: 'Inter', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --serif: 'Literata', Georgia, 'Times New Roman', serif;
   --urdu: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Geeza Pro', serif;
-  --text-s: 0.9375rem;
-  --text-m: 1rem;
-  --text-l: 1.1875rem;
-  --text-xl: 1.5rem;
-  --text-2xl: 2rem;
-  --text-3xl: clamp(1.625rem, 0.9rem + 3vw, 3.25rem);
+
+  /* Weights. Inter 400 for text, 500 for nav and quiet emphasis, 600 for
+     headings and buttons, 700 for the top heading only. */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  /* Type scale, px at the default 16px root: 12 / 14 / 16 / 18 / 22 / 28 / 36.
+     Body is 16px. Form fields are 16px on phones too (iOS zooms below 16px). */
+  --text-xs: 0.75rem;     /* 12px: captions and badges, sparingly */
+  --text-s: 0.875rem;     /* 14px: hints, meta, secondary text */
+  --text-m: 1rem;         /* 16px: body, fields, buttons */
+  --text-l: 1.125rem;     /* 18px: lead text, h3, large buttons */
+  --text-xl: 1.375rem;    /* 22px: h2 */
+  --text-2xl: 1.75rem;    /* 28px: h1 on phones */
+  --text-3xl: clamp(1.75rem, 1.4rem + 1.6vw, 2.25rem); /* 28px to 36px: display */
+
+  /* Line heights and tracking. Headings are tighter than body text. */
+  --lh-tight: 1.2;        /* headings and buttons */
+  --lh-snug: 1.35;        /* cards and dense lists */
+  --lh-body: 1.5;         /* UI text */
+  --lh-read: 1.65;        /* book text, read for a long time */
+  --track-display: -0.02em;
+  --track-head: -0.01em;
+  --track-label: 0.01em;
 
   /* Space */
   --s1: 4px;
@@ -103,15 +145,18 @@ body {
   color: var(--ink);
   font-family: var(--sans);
   font-size: var(--text-m);
-  line-height: 1.5;
+  font-weight: var(--fw-regular);
+  line-height: var(--lh-body);
+  font-kerning: normal;
 }
 
 body:has(dialog[open]) { overflow: hidden; }
 
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
-h1 { font-size: var(--text-2xl); }
+/* Headings: Inter, tighter than body text, one step apart in size and weight */
+h1, h2, h3 { line-height: var(--lh-tight); font-weight: var(--fw-semibold); letter-spacing: var(--track-head); text-wrap: balance; }
+h1 { font-size: var(--text-3xl); font-weight: var(--fw-bold); letter-spacing: var(--track-display); }
 h2 { font-size: var(--text-xl); }
 h3 { font-size: var(--text-l); }
 a { color: var(--brand-text); text-underline-offset: 3px; }
@@ -144,7 +189,7 @@ button:disabled { cursor: not-allowed; }
 /* Urdu always carries lang="ur" dir="rtl" as well */
 .urdu {
   font-family: var(--urdu);
-  font-weight: 400;
+  font-weight: var(--fw-regular);
   line-height: 2.2;
   direction: rtl;
 }
@@ -159,7 +204,7 @@ button:disabled { cursor: not-allowed; }
   align-items: center;
   gap: var(--s2);
   font-size: var(--text-l);
-  font-weight: 700;
+  font-weight: var(--fw-semibold);
   letter-spacing: -0.01em;
 }
 .brand svg { width: 30px; height: 30px; flex: none; }
@@ -180,7 +225,7 @@ button:disabled { cursor: not-allowed; }
   border-radius: var(--r-control);
   background: var(--page);
   color: var(--ink);
-  font-weight: 700;
+  font-weight: var(--fw-semibold);
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
@@ -227,7 +272,7 @@ button:disabled { cursor: not-allowed; }
   border: 0;
   background: none;
   color: var(--brand-text);
-  font-weight: 700;
+  font-weight: var(--fw-semibold);
   text-align: left;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -257,7 +302,7 @@ button:disabled { cursor: not-allowed; }
   border-radius: var(--r-control);
   background: transparent;
   color: var(--ink-soft);
-  font-weight: 700;
+  font-weight: var(--fw-semibold);
   line-height: 1.2;
 }
 .segments [aria-pressed="true"], .segments [aria-selected="true"] {
@@ -272,8 +317,8 @@ button:disabled { cursor: not-allowed; }
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 .form > p { overflow-wrap: anywhere; } /* a long email address */
 .field { display: grid; gap: 6px; min-width: 0; }
-.field > label, .field-label { font-weight: 700; }
-.field .hint { font-weight: 400; color: var(--ink-soft); }
+.field > label, .field-label { font-weight: var(--fw-semibold); }
+.field .hint { font-weight: var(--fw-regular); color: var(--ink-soft); }
 
 .input {
   width: 100%;
@@ -287,6 +332,11 @@ button:disabled { cursor: not-allowed; }
   font-size: 1rem; /* 16px: iOS zooms into anything smaller */
   scroll-margin: 40px var(--s4) var(--s4); /* room for the label */
 }
+/* On a phone every field is at least 16px, even inside a small-text area */
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']), select, textarea { font-size: 1rem; }
+}
+
 .input::placeholder { color: var(--ink-soft); opacity: 1; }
 .input:focus-visible { outline-offset: 0; }
 textarea.input { resize: vertical; line-height: 1.5; }
@@ -301,7 +351,7 @@ textarea.input { resize: vertical; line-height: 1.5; }
   border-radius: 6px;
   background: transparent;
   color: var(--brand-text);
-  font-weight: 700;
+  font-weight: var(--fw-semibold);
 }
 
 .check { display: inline-flex; align-items: center; gap: 10px; min-height: var(--tap); cursor: pointer; }

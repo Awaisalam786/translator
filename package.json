@@ -11,7 +11,7 @@
     "sync:styles": "cp src/styles/ui.css admin-panel/src/styles/ui.css && cp src/utils/contrast.js admin-panel/src/utils/contrast.js && cp src/components/Brand.jsx src/components/Modal.jsx admin-panel/src/"
   },
   "dependencies": {
-    "@fontsource/atkinson-hyperlegible": "^6.0.1",
+    "@fontsource/inter": "^6.0.2",
     "@fontsource/literata": "^6.0.3",
     "@fontsource/noto-nastaliq-urdu": "^6.0.1",
     "@supabase/supabase-js": "^2.110.8",
