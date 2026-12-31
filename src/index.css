@@ -180,9 +180,11 @@ a.ticker-text { text-decoration: underline; }
 .trial-line { color: var(--ink-soft); }
 .trial-line strong { color: var(--ink); }
 .library-foot { display: grid; gap: var(--s2); padding-top: var(--s4); border-top: 1px solid var(--line); color: var(--ink-soft); font-size: var(--text-s); }
+/* The attribution link has a 44 px touch area without moving the text */
+.library-foot a { display: inline-block; padding: 12px 0; margin: -12px 0; }
 
 /* The whole book is the button; the bin sits above it */
-.stretch { padding: 0; border: 0; background: none; font: inherit; text-align: left; }
+.stretch { min-height: var(--tap); padding: 0; border: 0; background: none; font: inherit; text-align: left; }
 .stretch::after { content: ''; position: absolute; inset: 0; }
 .stretch:focus-visible { outline: 0; }
 .continue:has(.stretch:focus-visible), .shelf-book:has(.stretch:focus-visible) { outline: 3px solid var(--focus); outline-offset: 4px; }
