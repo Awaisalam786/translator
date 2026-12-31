@@ -31,6 +31,10 @@ export async function detectLanguage(textSnippet) {
     return { code: 'de', name: 'German' }
   }
 
+  // Word lists for learners mix German with English or Urdu. If there is clearly
+  // German in the text, it is a German book, whatever the rest is.
+  if (looksGerman(textSnippet)) return { code: 'de', name: 'German' }
+
   // 1. Primary: Google GTX public auto-detection endpoint
   try {
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(cleanSample.slice(0, 200))}`
@@ -52,6 +56,15 @@ export async function detectLanguage(textSnippet) {
   const code = patternDetect(cleanSample)
   const name = LANGUAGE_NAMES[code] || 'German'
   return { code, name }
+}
+
+const GERMAN_WORDS = new Set(['der', 'die', 'das', 'und', 'ist', 'nicht', 'ich', 'wir', 'ein', 'eine', 'mit', 'auf', 'für', 'zu', 'von', 'sie', 'er', 'dem', 'den', 'sind', 'haben'])
+
+function looksGerman(text) {
+  const found = new Set((text.toLowerCase().match(/\p{L}+/gu) || []).filter(w => GERMAN_WORDS.has(w)))
+  const letters = (text.match(/[äöüß]/gi) || []).length
+  // French, Dutch and Turkish share some of these letters or words, but not both
+  return found.size >= 5 || (found.size >= 2 && letters >= 3)
 }
 
 function patternDetect(text) {

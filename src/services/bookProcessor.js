@@ -102,7 +102,7 @@ export async function processBookUpload({ files: chosen, isPhotosMode = false, o
         const page1 = await pdfDoc.getPage(1)
         thumbnail = await renderPdfThumbnail(page1)
         // A cover has too few words to tell the language, so look at a few pages
-        for (let n = 1; n <= Math.min(5, totalPages) && sampleText.length < 400; n++) {
+        for (let n = 1; n <= Math.min(5, totalPages) && sampleText.length < 1500; n++) {
           const textContent = await (await pdfDoc.getPage(n)).getTextContent()
           sampleText += textContent.items.map(it => it.str).join(' ') + ' '
         }
