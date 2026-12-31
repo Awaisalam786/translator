@@ -4,7 +4,7 @@ import { getLargeData, saveBooksMetadata, getBooksMetadata } from '../services/s
 import TranslationSlip from './TranslationSlip'
 import VisualPdfReader from './VisualPdfReader'
 import StorageModal from './StorageModal'
-import { splitWords, joinBrokenWords, sentenceFinder, addSentences, findTokenAt } from '../services/wordTokens'
+import { splitWords, joinBrokenWords, sentenceFinder } from '../services/wordTokens'
 
 export default function ReaderView({
   book,
@@ -493,17 +493,6 @@ export default function ReaderView({
                 onWordTap={handleWordTap}
               />
             )}
-
-            {/* TYPE C: Photos of Pages */}
-            {book.type === 'photos' && bookData?.pageImages && (
-              <PhotoPageViewer
-                imageDataUrl={bookData.pageImages[currentPage - 1]}
-                ocrData={bookData.ocrPages?.[currentPage - 1]}
-                sourceLang={book.sourceLang || 'de'}
-                selectedTokenKey={selectedTokenKey}
-                onWordTap={handleWordTap}
-              />
-            )}
           </>
         )}
       </main>
@@ -583,86 +572,6 @@ function TextViewer({ pageText, sourceLang, selectedTokenKey, onWordTap }) {
               )
             })}
           </p>
-        )
-      })}
-    </div>
-  )
-}
-
-// ── Photo Page Component with OCR Interactive Word Overlay ─────────────────────
-
-function PhotoPageViewer({ imageDataUrl, ocrData, sourceLang, selectedTokenKey, onWordTap }) {
-  if (!imageDataUrl) {
-    return <div style={{ color: '#94a3b8' }}>Page image unavailable</div>
-  }
-
-  const words = ocrData?.words || []
-
-  // The boxes are small on a phone, so pick the word nearest to the finger
-  const handleTap = (e) => {
-    if (!words.length) return
-    const page = e.currentTarget.getBoundingClientRect()
-    const scaleX = page.width / ocrData.imageWidth
-    const scaleY = page.height / ocrData.imageHeight
-    const tokens = addSentences(words, sourceLang).map(w => ({
-      ...w, x: w.x * scaleX, y: w.y * scaleY, w: w.width * scaleX, h: w.height * scaleY
-    }))
-    const hit = findTokenAt(tokens, e.clientX - page.left, e.clientY - page.top)
-    if (!hit) return
-    const left = page.left + hit.x
-    const top = page.top + hit.y
-    onWordTap(hit.word, hit.sentence, { left, top, right: left + hit.w, bottom: top + hit.h, width: hit.w, height: hit.h }, `ocr_${hit.group}`)
-  }
-
-  return (
-    <div
-      onClick={handleTap}
-      style={{
-        position: 'relative',
-        maxWidth: '800px',
-        width: '100%',
-        boxShadow: '0 12px 40px rgba(0,0,0,0.5)',
-        borderRadius: '8px',
-        overflow: 'hidden',
-        backgroundColor: '#000000'
-      }}
-    >
-      {/* Background Page Image */}
-      <img
-        src={imageDataUrl}
-        alt="Page"
-        style={{
-          width: '100%',
-          height: 'auto',
-          display: 'block'
-        }}
-      />
-
-      {/* Invisible Interactive Word Layer */}
-      {words.map((w, idx) => {
-        const leftPct = (w.x / ocrData.imageWidth) * 100
-        const topPct = (w.y / ocrData.imageHeight) * 100
-        const widthPct = (w.width / ocrData.imageWidth) * 100
-        const heightPct = (w.height / ocrData.imageHeight) * 100
-        const key = `ocr_${idx}`
-        const isSelected = selectedTokenKey === key
-
-        return (
-          <div
-            key={idx}
-            className="ocr-word-hitbox"
-            style={{
-              position: 'absolute',
-              left: `${leftPct}%`,
-              top: `${topPct}%`,
-              width: `${widthPct}%`,
-              height: `${heightPct}%`,
-              cursor: 'pointer',
-              borderRadius: '2px',
-              backgroundColor: isSelected ? 'rgba(217, 119, 6, 0.45)' : 'transparent',
-              border: isSelected ? '1px solid #d97706' : 'none'
-            }}
-          />
         )
       })}
     </div>

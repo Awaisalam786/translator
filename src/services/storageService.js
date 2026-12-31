@@ -1,4 +1,4 @@
-import { get, set, del } from 'idb-keyval'
+import { get, set, del, keys, delMany } from 'idb-keyval'
 import { logMobileDebug } from '../components/DebugOverlay'
 
 // Storage modes
@@ -184,15 +184,10 @@ export async function deleteBookComplete(bookId) {
   // 2. Delete main blob
   await deleteLargeData(`book_blob_${bookId}`)
 
-  // 3. Delete OCR caches for all pages of this book
+  // 3. Delete the words read from its scanned pages
   try {
-    // Clean up any keys starting with ocr_cache_${bookId}_
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (key && key.startsWith(`ocr_cache_${bookId}_`)) {
-        localStorage.removeItem(key)
-      }
-    }
+    const wordKeys = (await keys()).filter(k => typeof k === 'string' && k.startsWith('ocr_tokens_') && k.includes(`_${bookId}_p`))
+    await delMany(wordKeys)
   } catch (e) {}
 }
 

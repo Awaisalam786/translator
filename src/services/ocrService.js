@@ -1,6 +1,7 @@
 import { createWorker, PSM } from 'tesseract.js'
 import { get, set } from 'idb-keyval'
 import { logMobileDebug } from '../components/DebugOverlay'
+import { evenOutLight } from './imagePrep'
 
 // Local origin path for instant offline traineddata loading from public/
 const getLangPath = () => {
@@ -16,8 +17,11 @@ const MIN_WORD_CONFIDENCE = 40
 const cleanOcrWord = (text) => text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}\p{M}]+$/gu, '')
 
 let tapWorkerInstance = null
+let tapWorkerLang = null
 let tapWorkerPromise = null
 let pageWorkerInstance = null
+let pageWorkerLang = null
+let pageQueue = Promise.resolve() // one page at a time
 let pageWorkerPromise = null
 
 /**
@@ -79,8 +83,12 @@ export function normalizeOcrLang(lang) {
  */
 export async function getTapWorker(lang = 'deu') {
   const targetLang = normalizeOcrLang(lang)
-  if (tapWorkerInstance) return tapWorkerInstance
-  if (tapWorkerPromise) return tapWorkerPromise
+  if (tapWorkerPromise) await tapWorkerPromise
+  if (tapWorkerInstance && tapWorkerLang === targetLang) return tapWorkerInstance
+  // Another book in another language: its worker would misread this one
+  tapWorkerInstance?.terminate()
+  tapWorkerInstance = null
+  tapWorkerLang = targetLang
 
   tapWorkerPromise = (async () => {
     try {
@@ -118,8 +126,12 @@ export async function getTapWorker(lang = 'deu') {
  */
 export async function getPageWorker(lang = 'deu') {
   const targetLang = normalizeOcrLang(lang)
-  if (pageWorkerInstance) return pageWorkerInstance
-  if (pageWorkerPromise) return pageWorkerPromise
+  if (pageWorkerPromise) await pageWorkerPromise
+  if (pageWorkerInstance && pageWorkerLang === targetLang) return pageWorkerInstance
+  // Another book in another language: its worker would misread this one
+  pageWorkerInstance?.terminate()
+  pageWorkerInstance = null
+  pageWorkerLang = targetLang
 
   pageWorkerPromise = (async () => {
     try {
@@ -156,10 +168,10 @@ export async function getPageWorker(lang = 'deu') {
  * Recognize a whole page. renderPage() gives a sharp canvas and is only called when
  * the page is not cached. Coordinates are stored as fractions of the page, so they fit any zoom.
  */
-export async function recognizePageWithCache(bookId, pageNum, renderPage, cssWidth, cssHeight, lang = 'deu') {
+export async function recognizePageWithCache(bookId, pageNum, renderPage, cssWidth, cssHeight, lang = 'deu', isCancelled = () => false) {
   const targetLang = normalizeOcrLang(lang)
-  // v3: older entries were read from pages whose text was missing or too small
-  const cacheKey = `ocr_tokens_v3_${bookId || 'pdf'}_p${pageNum}`
+  // v4: older entries were read without shadow removal
+  const cacheKey = `ocr_tokens_v4_${bookId || 'pdf'}_p${pageNum}`
 
   // 1. Check IndexedDB cache for instant 0ms retrieval
   try {
@@ -185,12 +197,18 @@ export async function recognizePageWithCache(bookId, pageNum, renderPage, cssWid
     }
   } catch (e) {}
 
-  // 2. Perform OCR recognition on canvas using local pageWorker
-  const worker = await getPageWorker(targetLang)
-  if (!worker) return []
+  // 2. Read the page. Someone leafing quickly leaves pages behind; those are skipped.
+  const myTurn = pageQueue
+  let done
+  pageQueue = new Promise(resolve => { done = resolve })
+  await myTurn
 
   try {
-    const ocrInput = await renderPage()
+    if (isCancelled()) return []
+    const worker = await getPageWorker(targetLang)
+    if (!worker || isCancelled()) return []
+
+    const ocrInput = evenOutLight(await renderPage())
     const ocrW = ocrInput.width
     const ocrH = ocrInput.height
 
@@ -244,6 +262,8 @@ export async function recognizePageWithCache(bookId, pageNum, renderPage, cssWid
   } catch (err) {
     logMobileDebug(`❌ [OcrService] Full-page OCR notice on Page ${pageNum}: ${err.message}`)
     return []
+  } finally {
+    done()
   }
 }
 

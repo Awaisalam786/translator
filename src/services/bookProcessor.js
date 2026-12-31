@@ -1,6 +1,6 @@
-import { createWorker } from 'tesseract.js'
 import * as pdfjsLib from 'pdfjs-dist'
 import { detectLanguage } from './languageDetector'
+import { photosToPdf } from './photosToPdf'
 import { saveLargeData } from './storageService'
 import { logMobileDebug } from '../components/DebugOverlay'
 
@@ -41,89 +41,19 @@ function isPdfBufferOrFile(file, buffer) {
 /**
  * Core Book Upload Processor
  */
-export async function processBookUpload({ files, isPhotosMode = false, onProgress }) {
-  if (!files || files.length === 0) {
+export async function processBookUpload({ files: chosen, isPhotosMode = false, onProgress }) {
+  const files = Array.from(chosen || [])
+  if (files.length === 0) {
     throw new Error('No file provided for upload.')
   }
 
   const bookId = 'book_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7)
   const uploadDate = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
-  // ── Mode A: Photos of Pages (OCR via Tesseract.js) ─────────────────────────
-  if (isPhotosMode || (files[0]?.type && files[0].type.startsWith('image/'))) {
-    logMobileDebug(`[BookProcessor] Mode A: Photos OCR Mode initialized for ${files.length} images`)
-    onProgress?.({ status: `Preparing ${files.length} image(s)...`, progress: 10 })
-
-    const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'))
-    if (imageFiles.length === 0) {
-      throw new Error('No valid image files provided for photos mode.')
-    }
-
-    let combinedText = ''
-    const pages = []
-
-    let worker = null
-    try {
-      try {
-        worker = await createWorker('deu')
-      } catch {
-        try {
-          worker = await createWorker('eng')
-        } catch {
-          worker = await createWorker()
-        }
-      }
-
-      for (let i = 0; i < imageFiles.length; i++) {
-        const file = imageFiles[i]
-        const pct = Math.round(10 + ((i + 1) / imageFiles.length) * 75)
-        onProgress?.({ status: `Extracting text from page ${i + 1} of ${imageFiles.length}...`, progress: pct })
-
-        const resizedDataUrl = await resizeImageIfNeeded(file)
-        const ret = await worker.recognize(resizedDataUrl)
-        const pageText = ret?.data?.text || ''
-
-        pages.push({
-          pageNumber: i + 1,
-          text: pageText
-        })
-        combinedText += pageText + '\n\n'
-      }
-
-      await worker.terminate()
-    } catch (ocrErr) {
-      if (worker) {
-        try { await worker.terminate() } catch (e) {}
-      }
-      throw new Error(`OCR Processing failed: ${ocrErr.message}`)
-    }
-
-    onProgress?.({ status: 'Detecting language...', progress: 88 })
-    const { code: sourceLang, name: sourceLangName } = await detectLanguage(combinedText || imageFiles[0].name)
-
-    const title = imageFiles.length === 1
-      ? imageFiles[0].name.replace(/\.[^/.]+$/, '')
-      : `Scanned Book (${imageFiles.length} Pages)`
-
-    const thumbnail = pages.length > 0 ? await resizeImageIfNeeded(imageFiles[0], 300) : null
-
-    const bookMetadata = {
-      id: bookId,
-      title,
-      type: 'txt',
-      totalPages: pages.length,
-      sourceLang,
-      sourceLangName,
-      uploadDate,
-      lastPage: 1,
-      thumbnail
-    }
-
-    onProgress?.({ status: 'Saving scanned pages to device storage...', progress: 95 })
-    await saveLargeData(`book_blob_${bookId}`, pages)
-
-    return bookMetadata
-  }
+  // ── Mode A: Photos of Pages. They become a PDF, and the reader finds the words ──
+  const photos = files.filter(f => f.type?.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name))
+  const isPhotos = isPhotosMode || photos.length === files.length
+  if (isPhotos && photos.length === 0) throw new Error('Please choose JPG or PNG pictures.')
 
   // ── Mode B & C File Upload (.pdf or .txt) ──────────────────────────────────
   const file = files[0]
@@ -131,14 +61,17 @@ export async function processBookUpload({ files, isPhotosMode = false, onProgres
   onProgress?.({ status: 'Reading file...', progress: 15 })
 
   let arrayBuffer = null
-  try {
+  if (isPhotos) {
+    arrayBuffer = await photosToPdf(photos, i =>
+      onProgress?.({ status: `Adding page ${i + 1} of ${photos.length}...`, progress: Math.round(10 + (i / photos.length) * 60) }))
+  } else try {
     arrayBuffer = await readAsArrayBuffer(file)
     logMobileDebug(`[BookProcessor] Read ArrayBuffer successfully! {"byteLength":${arrayBuffer?.byteLength}}`)
   } catch (err) {
     logMobileDebug(`❌ [BookProcessor] ArrayBuffer read failed: ${err.message}`)
   }
 
-  const isPdf = arrayBuffer && isPdfBufferOrFile(file, arrayBuffer)
+  const isPdf = isPhotos || arrayBuffer && isPdfBufferOrFile(file, arrayBuffer)
   logMobileDebug(`[BookProcessor] PDF Magic-Bytes Check Result: ${isPdf ? 'PDF CONFIRMED (%PDF-)' : 'Not PDF'}`)
 
   // ── Mode B: PDF File (Checked via Extension, MIME, or %PDF- Magic Bytes) ─────
@@ -167,20 +100,30 @@ export async function processBookUpload({ files, isPhotosMode = false, onProgres
       // Extract sample text from first page for language detection
       try {
         const page1 = await pdfDoc.getPage(1)
-        const textContent = await page1.getTextContent()
-        sampleText = textContent.items.map(it => it.str).join(' ')
         thumbnail = await renderPdfThumbnail(page1)
+        // A cover has too few words to tell the language, so look at a few pages
+        for (let n = 1; n <= Math.min(5, totalPages) && sampleText.length < 400; n++) {
+          const textContent = await (await pdfDoc.getPage(n)).getTextContent()
+          sampleText += textContent.items.map(it => it.str).join(' ') + ' '
+        }
       } catch (e) {
         logMobileDebug(`⚠️ [BookProcessor] PDF metadata/thumbnail notice: ${e.message}`)
       }
     } catch (pdfErr) {
       logMobileDebug(`❌ [BookProcessor] PDF.js parsing error: ${pdfErr.message}`)
+      throw new Error(pdfErr.name === 'PasswordException'
+        ? 'This PDF is locked with a password. Remove the password and upload it again.'
+        : 'This PDF cannot be opened. The file may be damaged or incomplete.')
     }
 
     onProgress?.({ status: 'Detecting language...', progress: 85 })
-    const { code: sourceLang, name: sourceLangName } = await detectLanguage(sampleText || file.name || 'Book')
+    // Scans and photos have no text to check. Their file name says nothing about the
+    // language ("WhatsApp Image..."), so they count as German.
+    const { code: sourceLang, name: sourceLangName } = sampleText.trim().length >= 40
+      ? await detectLanguage(sampleText)
+      : { code: 'de', name: 'German' }
 
-    const title = file.name ? file.name.replace(/\.[^/.]+$/, '') : 'PDF Document'
+    const title = photos.length > 1 ? `Photos (${photos.length} pages)` : file.name ? file.name.replace(/\.[^/.]+$/, '') : 'PDF Document'
     const bookMetadata = {
       id: bookId,
       title,
@@ -278,39 +221,3 @@ async function renderPdfThumbnail(page) {
 }
 
 // ── Downscale large uploaded photos for OCR speed & memory ────────────────────
-function resizeImageIfNeeded(file, maxDimension = 1600) {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    const reader = new FileReader()
-
-    reader.onload = (e) => {
-      img.onload = () => {
-        let { width, height } = img
-
-        if (width <= maxDimension && height <= maxDimension) {
-          resolve(e.target.result)
-          return
-        }
-
-        if (width > height) {
-          height = Math.round((height * maxDimension) / width)
-          width = maxDimension
-        } else {
-          width = Math.round((width * maxDimension) / height)
-          maxDimension = height
-        }
-
-        const canvas = document.createElement('canvas')
-        canvas.width = width
-        canvas.height = height
-        const ctx = canvas.getContext('2d')
-        ctx.drawImage(img, 0, 0, width, height)
-        resolve(canvas.toDataURL('image/jpeg', 0.85))
-      }
-      img.onerror = reject
-      img.src = e.target.result
-    }
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
-}

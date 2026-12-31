@@ -280,7 +280,7 @@ export default function VisualPdfReader({
             return ocrCanvas
           }
 
-          recognizePageWithCache(bookId, currentPage, renderForOcr, cssWidth, cssHeight, sourceLang)
+          recognizePageWithCache(bookId, currentPage, renderForOcr, cssWidth, cssHeight, sourceLang, () => cancelled)
             .then(ocrTokens => {
               if (cancelled) return
               setIsOcrScanning(false)
