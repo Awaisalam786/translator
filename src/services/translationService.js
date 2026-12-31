@@ -1,6 +1,7 @@
 import { logMobileDebug } from '../components/DebugOverlay'
 import { supabase } from './announcementService'
 import { lookUpEnglish } from './wiktionary'
+import { lookUpUrdu } from './urdu'
 import { findInDictionary, addToDictionary } from './dictionaryStore'
 
 // Translation, Synonyms & Pronunciation Pipeline
@@ -82,17 +83,18 @@ export async function translateWord(word, sourceLang = 'de', targetLang = 'en', 
     logMobileDebug(`⚠️ [TranslationService] Google failed for "${cleanWord}": ${err.message}`)
   }
 
-  // 3. Google sometimes refuses. Wiktionary answers for English.
-  if (targetLang === 'en') {
+  // 3. Google sometimes refuses. Free dictionaries answer for English and Urdu.
+  const backup = { en: lookUpEnglish, ur: lookUpUrdu }[targetLang]
+  if (backup) {
     try {
-      const meaning = await lookUpEnglish(cleanWord, sourceLang)
+      const meaning = await backup(cleanWord, sourceLang)
       if (meaning) {
         translationCache.set(cacheKey, meaning)
         addToDictionary(cleanWord, meaning, sourceLang, targetLang).catch(() => {})
         return meaning
       }
     } catch (err) {
-      logMobileDebug(`⚠️ [TranslationService] Wiktionary failed for "${cleanWord}": ${err.message}`)
+      logMobileDebug(`⚠️ [TranslationService] Dictionary backup failed for "${cleanWord}": ${err.message}`)
     }
   }
 

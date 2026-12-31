@@ -247,3 +247,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     gap: 16px !important;
   }
 }
+
+/* On small screens the reader header keeps only what is not elsewhere: page buttons are
+   in the bottom bar, Storage and Theme are on the shelf. The language choice must fit. */
+@media (max-width: 860px) {
+  .reader-wide-only {
+    display: none !important;
+  }
+}

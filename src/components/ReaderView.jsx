@@ -16,7 +16,7 @@ export default function ReaderView({
   isWordFavorite
 }) {
   const [currentPage, setCurrentPage] = useState(book.lastPage || 1)
-  const [targetLang, setTargetLang] = useState(() => localStorage.getItem('leselampe_target_lang') || 'en')
+  const [targetLang, setTargetLang] = useState(() => localStorage.getItem('leselampe_target_lang') === 'ur' ? 'ur' : 'en')
   const [bookData, setBookData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [showStorageModal, setShowStorageModal] = useState(false)
@@ -154,7 +154,7 @@ export default function ReaderView({
         </div>
 
         {/* Center: Top Page Controls */}
-        <div style={{
+        <div className="reader-wide-only" style={{
           display: 'flex',
           alignItems: 'center',
           gap: '4px',
@@ -223,6 +223,7 @@ export default function ReaderView({
             <Globe size={14} color="#94a3b8" />
             <select
               value={targetLang}
+              aria-label="Translate to"
               onChange={(e) => setTargetLang(e.target.value)}
               style={{
                 backgroundColor: '#12151e',
@@ -238,18 +239,12 @@ export default function ReaderView({
             >
               <option value="en">English</option>
               <option value="ur">اردو</option>
-              <option value="hi">हिंदी</option>
-              <option value="es">Español</option>
-              <option value="fr">Français</option>
-              <option value="de">Deutsch</option>
-              <option value="ar">العربية</option>
-              <option value="tr">Türkçe</option>
-              <option value="zh">中文</option>
             </select>
           </div>
 
           {/* Storage Management Button */}
           <button
+            className="reader-wide-only"
             onClick={() => setShowStorageModal(true)}
             title="Storage Management"
             style={{
@@ -274,6 +269,7 @@ export default function ReaderView({
           {/* Theme Button */}
           {onOpenTheme && (
             <button
+              className="reader-wide-only"
               onClick={onOpenTheme}
               title="Theme Settings"
               style={{
