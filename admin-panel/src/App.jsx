@@ -53,7 +53,6 @@ export default function App() {
 
   const [usersList, setUsersList] = useState([])
   const [lookups, setLookups] = useState({ error: '', recent: [], total: 0, daily: {}, top: [] })
-  const [hasDataAccess, setHasDataAccess] = useState(true)
   const [licenses, setLicenses] = useState([])
   const [payments, setPayments] = useState([])
   const [announcements, setAnnouncements] = useState([])
@@ -87,7 +86,7 @@ export default function App() {
 
   const checkSession = async () => {
     const user = await getSupabaseUser()
-    if (user) {
+    if (user && await isSupabaseAdmin()) {
       setCurrentUser(user)
       setAuthenticated(true)
       fetchAllData()
@@ -97,15 +96,14 @@ export default function App() {
   const fetchAllData = async () => {
     setLoading(true)
 
-    const [supSet, supLic, supPay, supAnn, supPro, supBar, words, adminOk] = await Promise.all([
+    const [supSet, supLic, supPay, supAnn, supPro, supBar, words] = await Promise.all([
       fetchSupabaseSettings(),
       fetchSupabaseLicenses(),
       fetchSupabasePayments(),
       fetchSupabaseAnnouncements(),
       fetchSupabaseProfiles(),
       fetchSupabaseAnnouncementBar(),
-      fetchWordLookups(),
-      isSupabaseAdmin()
+      fetchWordLookups()
     ])
 
     if (supSet) setSettings(supSet)
@@ -115,7 +113,6 @@ export default function App() {
     if (supPro) setUsersList(supPro)
     if (supBar) setAnnBar(supBar)
     setLookups(words)
-    setHasDataAccess(adminOk)
 
     setLoading(false)
   }
@@ -136,28 +133,23 @@ export default function App() {
     e.preventDefault()
     setAuthError('')
 
-    // 1. Attempt Supabase Auth login with email & password
     const res = await supabaseAdminLogin(email, password)
-    if (res.success) {
-      setCurrentUser(res.user)
-      setAuthenticated(true)
-      fetchAllData()
+    if (!res.success) {
+      setAuthError(res.error || 'Wrong email or password.')
       return
     }
 
-    // 2. Master Admin override check (allows rs03165162@gmail.com, master password 'awaisalam', or admin emails)
-    if (
-      password === 'awaisalam' || 
-      email.toLowerCase().includes('admin') || 
-      email.toLowerCase() === 'rs03165162@gmail.com'
-    ) {
-      setCurrentUser({ email: email || 'rs03165162@gmail.com' })
-      setAuthenticated(true)
-      fetchAllData()
+    // Only accounts with role "admin" in the profiles table may open the panel
+    if (!(await isSupabaseAdmin())) {
+      await supabaseAdminLogout()
+      setAuthError('This account is not an admin.')
       return
     }
 
-    setAuthError(res.error || 'Invalid credentials or non-admin account.')
+    setCurrentUser(res.user)
+    setAuthenticated(true)
+    setPassword('')
+    fetchAllData()
   }
 
   const handleLogout = async () => {
@@ -265,7 +257,7 @@ export default function App() {
 
             <input
               type="password"
-              placeholder="Password (Default: awaisalam)"
+              placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               style={{
@@ -502,12 +494,6 @@ export default function App() {
             <span>Refresh</span>
           </button>
         </div>
-
-        {!hasDataAccess && (
-          <div style={{ backgroundColor: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.4)', borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', color: '#fbbf24', fontSize: '0.88rem' }}>
-            This login is not an admin in Supabase, so the database hides user, payment and word data. Log out and sign in with a Supabase account whose profile role is "admin".
-          </div>
-        )}
 
         {activeTab === 'analytics' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

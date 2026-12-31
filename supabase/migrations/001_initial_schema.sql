@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS public.settings (
     easy_paisa_number TEXT DEFAULT '0300-1234567',
     easy_paisa_title TEXT DEFAULT 'Awais Alam',
     subscription_fee NUMERIC DEFAULT 500,
-    master_passcode TEXT DEFAULT 'awaisalam',
+    master_passcode TEXT,
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -53,7 +53,7 @@ CREATE INDEX IF NOT EXISTS idx_payments_created_at ON public.payments(created_at
 
 -- 3. Insert Initial Default Settings (If table is empty)
 INSERT INTO public.settings (jazz_cash_number, jazz_cash_title, easy_paisa_number, easy_paisa_title, subscription_fee, master_passcode)
-SELECT '0300-1234567', 'Awais Alam', '0300-1234567', 'Awais Alam', 500, 'awaisalam'
+SELECT '0300-1234567', 'Awais Alam', '0300-1234567', 'Awais Alam', 500, NULL
 WHERE NOT EXISTS (SELECT 1 FROM public.settings);
 
 -- 4. Enable Row Level Security (RLS) on all tables
