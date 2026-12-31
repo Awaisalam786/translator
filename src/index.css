@@ -113,8 +113,24 @@ a.ticker-text { text-decoration: underline; }
 .example-langs button:last-child { border-left: 0; border-radius: 0 var(--r-control) var(--r-control) 0; }
 .example-langs [aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: var(--fw-semibold); }
 
-.auth-form { min-width: 0; padding: var(--s5) calc(var(--s4) + var(--sar)) calc(var(--s6) + var(--sab)) calc(var(--s4) + var(--sal)); }
-.auth-form-inner { display: grid; gap: var(--s4); width: 100%; max-width: 420px; margin: 0 auto; }
+/* The form panel feathers out of the hero colour, so no hard seam shows where the two meet */
+.auth-form {
+  min-width: 0;
+  padding: var(--s5) calc(var(--s4) + var(--sar)) calc(var(--s6) + var(--sab)) calc(var(--s4) + var(--sal));
+  background: linear-gradient(180deg, var(--hero) 0, var(--page) 120px);
+}
+/* The card is white and lifts off the page with a soft, wide shadow instead of a border */
+.auth-form-inner {
+  display: grid;
+  gap: var(--s4);
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: var(--s5) var(--s4);
+  border-radius: var(--r-card);
+  background: var(--page);
+  box-shadow: 0 0 0 1px rgba(32, 33, 36, 0.04), 0 2px 6px rgba(32, 33, 36, 0.05), 0 18px 40px -12px rgba(32, 33, 36, 0.18);
+}
 .auth-or { display: flex; align-items: center; gap: var(--s3); color: var(--ink-soft); }
 .auth-or::before, .auth-or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--s4); }
@@ -131,7 +147,13 @@ a.ticker-text { text-decoration: underline; }
   .example-answer { justify-content: flex-start; min-height: 80px; }
   .example-answer p { flex: none; min-width: 9em; font-size: 1.75rem; }
   .example-answer .urdu { font-size: 2rem; line-height: 2.2; }
-  .auth-form { display: grid; align-content: center; padding: var(--s6); }
+  .auth-form {
+    display: grid;
+    align-content: center;
+    padding: var(--s6);
+    background: linear-gradient(90deg, var(--hero) 0, var(--page) 160px);
+  }
+  .auth-form-inner { padding: var(--s6); }
 }
 
 /* ── Trial over ─────────────────────────────────────────────────────────── */
