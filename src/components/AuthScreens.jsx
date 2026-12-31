@@ -90,12 +90,22 @@ export function SignInScreen({
     <div className="auth">
       <header className="auth-hero">
         <Brand />
-        <h1>Read German books. Tap any word to see what it means.</h1>
+        <div className="auth-intro">
+          <p className="eyebrow">Learn German from the books you already have</p>
+          <h1>Read German PDFs. Tap any word. Keep what you learn.</h1>
+          <p className="soft">Upload a German PDF, tap a word to see it in English or Urdu, then save it to your notebook.</p>
+        </div>
         <LiveExample />
+        <ul className="auth-features">
+          <li><Check size={20} aria-hidden="true" />Tap a word on any page of your PDF</li>
+          <li><Check size={20} aria-hidden="true" />Your own vocabulary notebook</li>
+          <li><Check size={20} aria-hidden="true" />Flashcards and a quiz to practise</li>
+        </ul>
       </header>
 
       <main className="auth-form">
         <div className="auth-form-inner">
+          <Brand />
           <h2>{copy.title}</h2>
           {mode === 'forgot'
             ? <p className="soft">Type the email of your account. We send you a link.</p>

@@ -1,15 +1,23 @@
 import React, { useState } from 'react'
-import { Bookmark, CheckCircle2, ChevronLeft, ChevronRight, RotateCcw, Trash2, Volume2, XCircle } from 'lucide-react'
+import { Bookmark, CheckCircle2, ChevronLeft, ChevronRight, RotateCcw, Search, Trash2, Volume2, XCircle } from 'lucide-react'
 import Modal from './Modal'
 import Meaning from './Meaning'
 import { speakWord } from '../services/translationService'
 
+// A dialog over the reader, or a full page ('words' or 'cards') from the menu
 export default function VocabularyModal({
+  asPage,
+  onTabChange,
   savedWords = [],
   onClose,
   onRemoveWord
 }) {
-  const [activeTab, setActiveTab] = useState('list') // 'list', 'flashcards', 'quiz'
+  const [tab, setTab] = useState('list') // 'list', 'flashcards', 'quiz'
+  const activeTab = !asPage ? tab : asPage === 'words' ? 'list' : tab === 'quiz' ? 'quiz' : 'flashcards'
+  const setActiveTab = (next) => {
+    setTab(next)
+    onTabChange?.(next === 'list' ? 'words' : 'cards')
+  }
   const [direction, setDirection] = useState('orig_to_target') // 'orig_to_target' or 'target_to_orig'
   const [searchTerm, setSearchTerm] = useState('')
 
@@ -106,14 +114,16 @@ export default function VocabularyModal({
     </button>
   )
 
-  return (
-    <Modal title="Your words" onClose={onClose} tall>
+  const count = `${savedWords.length} ${savedWords.length === 1 ? 'word' : 'words'}`
+
+  const content = (
+    <>
       {empty ? (
         <div className="centered deck-empty">
           <Bookmark size={32} aria-hidden="true" />
           <h3>No saved words yet</h3>
           <p className="soft">Tap a word in a book, then choose “Save word”. You can practise it here.</p>
-          <button type="button" className="btn btn-primary" onClick={onClose}>Close and read</button>
+          <button type="button" className="btn btn-primary" onClick={onClose}>{asPage ? 'Go to your books' : 'Close and read'}</button>
         </div>
       ) : (
         <div className="deck">
@@ -135,14 +145,20 @@ export default function VocabularyModal({
 
           {activeTab === 'list' && (
             <>
-              <input type="search" enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="input" aria-label="Search your words" placeholder={`Search ${savedWords.length} ${savedWords.length === 1 ? 'word' : 'words'}`} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              <div className="search-box">
+                <Search size={18} aria-hidden="true" />
+                <input type="search" enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="input" aria-label="Search your words" placeholder={`Search ${count}`} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              </div>
               {filteredWords.length === 0 && <p className="soft">No saved word matches “{searchTerm}”.</p>}
-              <ul className="rows">
+              <ul className="rows word-cards">
                 {filteredWords.map((item) => (
                   <li key={item.word}>
                     <div className="rows-text">
                       <span className="deck-word book-text" lang={item.sourceLang || 'de'}>{item.word}</span>
-                      <Meaning text={getDisplayTranslation(item)} />
+                      <span className="word-meaning">
+                        <span className="soft small">{item.targetLang === 'ur' ? 'Urdu' : 'English'}</span>
+                        <Meaning text={getDisplayTranslation(item)} />
+                      </span>
                       {item.synonyms?.length > 0 && <span className="soft small">Similar: <span className="book-text" lang={item.sourceLang || 'de'}>{item.synonyms.join(', ')}</span></span>}
                     </div>
                     {listen(item)}
@@ -158,6 +174,7 @@ export default function VocabularyModal({
           {activeTab === 'flashcards' && currentCard && (
             <div className="practice">
               <p className="soft">Card {cardIndex + 1} of {savedWords.length}</p>
+              <div className="progress" aria-hidden="true"><i style={{ width: `${Math.min(100, ((cardIndex + 1) / savedWords.length) * 100)}%` }} /></div>
               <button type="button" className="flashcard" onClick={() => setIsFlipped(!isFlipped)}>
                 <span className={`flashcard-front ${isLong(currentCard, wordFirst) ? 'is-long' : ''}`}>{side(currentCard, wordFirst)}</span>
                 {isFlipped ? (
@@ -205,6 +222,18 @@ export default function VocabularyModal({
           )}
         </div>
       )}
-    </Modal>
+    </>
+  )
+
+  if (!asPage) return <Modal title="Your words" onClose={onClose} tall>{content}</Modal>
+
+  return (
+    <main className="deck-page">
+      <div className="page-title">
+        <h1>{asPage === 'words' ? 'Vocabulary notebook' : 'Flashcards'}</h1>
+        <p className="soft">{asPage === 'words' ? `${count} saved` : 'Flip a card, or test yourself with the quiz.'}</p>
+      </div>
+      {content}
+    </main>
   )
 }

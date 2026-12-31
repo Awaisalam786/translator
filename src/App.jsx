@@ -15,6 +15,9 @@ import { Loader2 } from 'lucide-react'
 import StudentAuthGate from './components/StudentAuthGate'
 import LibraryShelf from './components/LibraryShelf'
 import VocabularyModal from './components/VocabularyModal'
+import { Sidebar, TopBar, BottomNav } from './components/AppNav'
+import { getBooksMetadata } from './services/storageService'
+import { openedBooks } from './utils/bookProgress'
 import AnnouncementTicker from './components/AnnouncementTicker'
 import LoadBoundary from './components/LoadBoundary'
 import { initStorage } from './services/storageService'
@@ -29,6 +32,10 @@ export default function App() {
   const [activeBook, setActiveBook] = useState(null)
   const [showDeckModal, setShowDeckModal] = useState(false)
 
+  // home, library, words, cards, stats or settings. Back returns to home.
+  const [page, setPage] = useState('home')
+
+  useBackToClose(page !== 'home', () => setPage('home'))
   useBackToClose(activeBook !== null, () => setActiveBook(null))
   useBackToClose(showDeckModal, () => setShowDeckModal(false))
 
@@ -64,6 +71,17 @@ export default function App() {
       console.error('[Deck] Error saving deck:', e)
     }
   }, [savedWords])
+
+  // "Reader" opens the book read last, at its last page
+  const goTo = (next) => {
+    if (next === 'reader') {
+      const book = openedBooks(getBooksMetadata())[0]
+      if (book) return setActiveBook(book)
+      next = 'library'
+    }
+    setPage(next)
+    window.scrollTo(0, 0)
+  }
 
   // Toggle favorite word in deck
   const handleToggleFavorite = (item) => {
@@ -106,11 +124,28 @@ export default function App() {
       <div className={activeBook === null ? 'app' : 'app app-reading'}>
         <AnnouncementTicker isReaderView={activeBook !== null} />
         {activeBook === null ? (
-          <LibraryShelf
-            onSelectBook={(book) => setActiveBook(book)}
-            onOpenDeck={() => setShowDeckModal(true)}
-            savedWordsCount={savedWords.length}
-          />
+          <div className="shell">
+            <Sidebar page={page} onGo={goTo} />
+            <div className="shell-main">
+              <TopBar page={page} onGo={goTo} />
+              <LibraryShelf
+                page={page}
+                onGo={goTo}
+                onSelectBook={(book) => setActiveBook(book)}
+                savedWords={savedWords}
+              />
+              {(page === 'words' || page === 'cards') && (
+                <VocabularyModal
+                  asPage={page}
+                  onTabChange={goTo}
+                  savedWords={savedWords}
+                  onClose={() => goTo('library')}
+                  onRemoveWord={handleRemoveWord}
+                />
+              )}
+            </div>
+            <BottomNav page={page} onGo={goTo} />
+          </div>
         ) : (
           <LoadBoundary>
             <Suspense fallback={<div className="centered" role="status"><Loader2 size={28} className="spin" aria-hidden="true" /><span>Opening your book…</span></div>}>

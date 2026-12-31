@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useContext, useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { AlertCircle, Bookmark, Camera, ChevronDown, FileText, HardDrive, LogOut, Trash2, User, X } from 'lucide-react'
+import { AlertCircle, BookOpen, Camera, CheckCircle2, ChevronRight, FileText, HardDrive, Languages, Layers, LogOut, Play, Plus, Trash2, Upload, User, X } from 'lucide-react'
 import { getBooksMetadata, deleteBookComplete, getStorageStatus } from '../services/storageService'
 import ProfileModal from './ProfileModal'
 import StorageModal from './StorageModal'
-import Brand from './Brand'
+import Cover from './BookCover'
+import StatsView, { StatTile, bookCounts } from './StatsView'
+import { openedBooks, openedWhen, pageOf, percentOf } from '../utils/bookProgress'
 import { AccessContext } from './StudentAuthGate'
 import { useBackToClose } from '../utils/backToClose'
 
@@ -34,7 +36,9 @@ const STEP_TEXT = {
 
 const loadUploader = () => import('../readingTools')
 
-export default function LibraryShelf({ onSelectBook, onOpenDeck, onOpenAdminPanel, onSignOut, userProfile, onSaveProfile, onSaveName, savedWordsCount = 0 }) {
+// Home, Library, Statistics and Settings. It stays mounted while another page is shown,
+// so an upload that is running keeps its progress on screen.
+export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSignOut, userProfile, onSaveProfile, onSaveName, savedWords = [] }) {
   const [books, setBooks] = useState([])
   const [storageInfo, setStorageInfo] = useState(null)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -200,121 +204,240 @@ export default function LibraryShelf({ onSelectBook, onOpenDeck, onOpenAdminPane
     return result
   }
 
-  // The book opened last. Books from before this was recorded count once they are past page 1.
-  const current = books
-    .filter(b => b.lastOpened || b.lastPage > 1)
-    .sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0))[0]
+  // The book opened last
+  const recent = openedBooks(books)
+  const current = recent[0]
   const others = books.filter(b => b !== current)
+  const counts = bookCounts(books)
+  const home = page === 'home'
+  const library = page === 'library'
+  const onBooksPage = home || library
+  const firstName = effectiveProfile?.full_name?.trim().split(/\s+/)[0]
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Guten Morgen' : hour < 18 ? 'Guten Tag' : 'Guten Abend'
+
+  const continueCard = current && (
+    <section className="current" aria-labelledby="continue-title">
+      <h2 id="continue-title">Continue reading</h2>
+      <div className="continue">
+        <Cover book={current} />
+        <div className="continue-text">
+          <h3 className="book-text"><button type="button" className="stretch" onClick={() => onSelectBook(current)}><span>{current.title}</span></button></h3>
+          <p className="page-pill">Page {pageOf(current)} of {current.totalPages}</p>
+          <div className="progress" aria-hidden="true"><i style={{ width: `${percentOf(current)}%` }} /></div>
+          <div className="continue-actions">
+            <button type="button" className="btn btn-primary" onClick={() => onSelectBook(current)}><Play size={18} aria-hidden="true" />Open page {pageOf(current)}</button>
+            <DeleteButton book={current} onDelete={handleDeleteBook} />
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+
+  // On Home it appears only when there is something to say: no books yet, adding, or an error
+  const addSection = (library || (home && (books.length === 0 || isProcessing || errorMsg))) && (
+    <section className={`add ${books.length === 0 ? 'add-first' : ''} ${isDragOver ? 'is-over' : ''}`} aria-labelledby="add-title">
+      <h2 id="add-title">{books.length === 0 ? 'Add your first book' : 'Add a book'}</h2>
+
+      {errorMsg && (
+        <div className="notice notice-error" role="alert">
+          <AlertCircle size={20} aria-hidden="true" />
+          <div>
+            <strong>The book was not added</strong>
+            <p>{errorMsg}</p>
+          </div>
+          <button type="button" className="icon-btn" onClick={() => setErrorMsg('')} aria-label="Close message"><X size={20} aria-hidden="true" /></button>
+        </div>
+      )}
+
+      {isProcessing ? (
+        <div className="adding" role="status">
+          <strong>Adding your book</strong>
+          <span className="soft">{STEP_TEXT[progressMsg] || progressMsg}</span>
+          <div className="progress"><i style={{ width: `${Math.max(5, Math.min(100, progressPct))}%` }} /></div>
+          <span className="soft small">Keep this page open.</span>
+        </div>
+      ) : (
+        <>
+          <p className="soft">
+            {books.length === 0
+              ? 'Open a page, tap a word you do not know, and see it in English or Urdu.'
+              : 'PDF or TXT file, or photos of the pages.'}
+          </p>
+          <div className="add-choices">
+            <UploadChoice icon={FileText} label="Choose a PDF" accept=".txt,.pdf" primary={books.length === 0} onFiles={(files) => handleFileUpload(files, false)} />
+            <UploadChoice icon={Camera} label="Photos of pages" accept="image/*" multiple onFiles={(files) => handleFileUpload(files, true)} />
+          </div>
+          {books.length === 0 && (
+            <>
+              <p className="soft small">PDF, TXT, JPG or PNG. Your books stay on this device.</p>
+              <div className="add-sample">
+                <p>No file at hand?</p>
+                <button type="button" className="link-btn" onClick={() => handleFileUpload([new File([SAMPLE_TEXT], `${SAMPLE_TITLE}.txt`, { type: 'text/plain' })])}>
+                  Try a short German story
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  )
+
+  const bookList = (list, withDelete) => list.map((book) => (
+    <li key={book.id} className="shelf-book">
+      <Cover book={book} />
+      <h3 className="book-text"><button type="button" className="stretch" onClick={() => onSelectBook(book)}><span>{book.title}</span></button></h3>
+      <div className="progress" aria-hidden="true"><i style={{ width: `${percentOf(book)}%` }} /></div>
+      <div className="shelf-meta">
+        <span className="soft small">Page {pageOf(book)} of {book.totalPages}</span>
+        {withDelete && <DeleteButton book={book} onDelete={handleDeleteBook} />}
+      </div>
+    </li>
+  ))
 
   return (
-    <div className="library" onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
-      <header className="library-head">
-        <Brand as="h1" />
-        <div className="library-actions">
-          <button type="button" className="btn btn-small" onClick={onOpenDeck}>
-            <Bookmark size={18} aria-hidden="true" />
-            <span>Words</span>
-            <span className="count">{savedWordsCount}</span>
-          </button>
-          <AccountMenu
-            profile={effectiveProfile}
-            onProfile={() => setShowProfileModal(true)}
-            onStorage={() => setShowStorageModal(true)}
-            onSignOut={handleSignOut}
-          />
-        </div>
-      </header>
-
-      <main className={`library-main ${current ? 'has-current' : ''}`}>
-        {trialDaysLeft > 0 && !isPremium && (
+    <div className="library" hidden={!['home', 'library', 'stats', 'settings'].includes(page)} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
+      <main className="library-main">
+        {onBooksPage && trialDaysLeft > 0 && !isPremium && (
           <p className="trial-line">
             Free trial: <strong>{trialDaysLeft} {trialDaysLeft === 1 ? 'day' : 'days'} left</strong>
           </p>
         )}
 
-        {current && (
-          <section className="current" aria-labelledby="continue-title">
-            <h2 id="continue-title">Continue reading</h2>
-            <div className="continue">
-              <Cover book={current} />
-              <div className="continue-text">
-                <h3 className="book-text"><button type="button" className="stretch" onClick={() => onSelectBook(current)}><span>{current.title}</span></button></h3>
-                <p className="soft">Page {current.lastPage || 1} of {current.totalPages}</p>
-                <div className="progress" aria-hidden="true"><i style={{ width: `${((current.lastPage || 1) / current.totalPages) * 100}%` }} /></div>
-                <div className="continue-actions">
-                  <button type="button" className="btn btn-primary" onClick={() => onSelectBook(current)}>Open page {current.lastPage || 1}</button>
-                  <DeleteButton book={current} onDelete={handleDeleteBook} />
-                </div>
-              </div>
+        {home && (
+          <div className="page-title page-title-row">
+            <div>
+              <p className="eyebrow">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+              <h1>{greeting}{firstName ? `, ${firstName}` : ''}</h1>
             </div>
+            {books.length > 0 && !isProcessing && (
+              <UploadChoice icon={Upload} label="Upload PDF" accept=".txt,.pdf" primary onFiles={(files) => handleFileUpload(files, false)} />
+            )}
+          </div>
+        )}
+
+        {library && (
+          <div className="page-title">
+            <h1>My Library</h1>
+            <p className="soft">{books.length} {books.length === 1 ? 'book' : 'books'} on this device</p>
+          </div>
+        )}
+
+        {home && books.length > 0 && (
+          <div className="stats stats-home">
+            <StatTile icon={Languages} gold value={savedWords.length} label="Words saved" />
+            <StatTile icon={BookOpen} value={counts.inProgress} label="In progress" />
+            <StatTile icon={CheckCircle2} gold value={counts.finished} label="Finished" />
+          </div>
+        )}
+
+        {home && addSection}
+
+        {home && books.length > 0 && (
+          <div className={`home-main ${current ? '' : 'is-single'}`}>
+            {continueCard}
+            <section className="revise" aria-labelledby="revise-title">
+              <h2 id="revise-title">Vocabulary practice</h2>
+              <p className="soft">
+                {savedWords.length === 0
+                  ? 'Tap a word while reading, then choose “Save word”.'
+                  : `${savedWords.length} saved ${savedWords.length === 1 ? 'word' : 'words'} to practise.`}
+              </p>
+              {savedWords.length > 0 && (
+                <button type="button" className="btn btn-primary btn-block" onClick={() => onGo('cards')}><Layers size={18} aria-hidden="true" />Start practice</button>
+              )}
+            </section>
+          </div>
+        )}
+
+        {library && continueCard}
+        {library && addSection}
+
+        {home && books.length > 0 && (
+          <section aria-labelledby="home-shelf-title">
+            <div className="section-head">
+              <h2 id="home-shelf-title">My Library</h2>
+              <button type="button" className="link-btn" onClick={() => onGo('library')}>See all</button>
+            </div>
+            <ul className="shelf shelf-home">
+              {bookList(books.slice(0, 5), false)}
+              <li className="shelf-book">
+                <label className="cover add-tile">
+                  <Plus size={24} aria-hidden="true" />
+                  <span>Add PDF</span>
+                  <input type="file" className="visually-hidden" accept=".txt,.pdf" disabled={isProcessing} onChange={(e) => {
+                    if (!e.target.files?.length) return
+                    const files = Array.from(e.target.files)
+                    e.target.value = ''
+                    handleFileUpload(files, false)
+                  }} />
+                </label>
+              </li>
+            </ul>
           </section>
         )}
 
-        <section className={`add ${books.length === 0 ? 'add-first' : ''} ${isDragOver ? 'is-over' : ''}`} aria-labelledby="add-title">
-          <h2 id="add-title">{books.length === 0 ? 'Add your first book' : 'Add a book'}</h2>
-
-          {errorMsg && (
-            <div className="notice notice-error" role="alert">
-              <AlertCircle size={20} aria-hidden="true" />
-              <div>
-                <strong>The book was not added</strong>
-                <p>{errorMsg}</p>
-              </div>
-              <button type="button" className="icon-btn" onClick={() => setErrorMsg('')} aria-label="Close message"><X size={20} aria-hidden="true" /></button>
-            </div>
-          )}
-
-          {isProcessing ? (
-            <div className="adding" role="status">
-              <strong>Adding your book</strong>
-              <span className="soft">{STEP_TEXT[progressMsg] || progressMsg}</span>
-              <div className="progress"><i style={{ width: `${Math.max(5, Math.min(100, progressPct))}%` }} /></div>
-              <span className="soft small">Keep this page open.</span>
-            </div>
-          ) : (
-            <>
-              <p className="soft">
-                {books.length === 0
-                  ? 'Open a page, tap a word you do not know, and see it in English or Urdu.'
-                  : 'PDF or TXT file, or photos of the pages.'}
-              </p>
-              <div className="add-choices">
-                <UploadChoice icon={FileText} label="Choose a PDF" accept=".txt,.pdf" primary={books.length === 0} onFiles={(files) => handleFileUpload(files, false)} />
-                <UploadChoice icon={Camera} label="Photos of pages" accept="image/*" multiple onFiles={(files) => handleFileUpload(files, true)} />
-              </div>
-              {books.length === 0 && (
-                <>
-                  <p className="soft small">PDF, TXT, JPG or PNG. Your books stay on this device.</p>
-                  <div className="add-sample">
-                    <p>No file at hand?</p>
-                    <button type="button" className="link-btn" onClick={() => handleFileUpload([new File([SAMPLE_TEXT], `${SAMPLE_TITLE}.txt`, { type: 'text/plain' })])}>
-                      Try a short German story
-                    </button>
-                  </div>
-                </>
-              )}
-            </>
-          )}
-        </section>
-
-        {others.length > 0 && (
-          <section aria-labelledby="shelf-title">
-            <h2 id="shelf-title">{current ? 'Other books' : 'Your books'}</h2>
-            <ul className="shelf">
-              {others.map((book) => (
-                <li key={book.id} className="shelf-book">
+        {home && recent.length > 0 && (
+          <section className="card" aria-labelledby="recent-title">
+            <h2 id="recent-title">Recently opened</h2>
+            <ul className="book-rows">
+              {recent.slice(0, 3).map((book) => (
+                <li key={book.id}>
                   <Cover book={book} />
-                  <h3 className="book-text"><button type="button" className="stretch" onClick={() => onSelectBook(book)}><span>{book.title}</span></button></h3>
-                  <div className="shelf-meta">
-                    <span className="soft small">
-                      {book.lastPage > 1 ? `Page ${book.lastPage} of ${book.totalPages}` : `${book.totalPages} ${book.totalPages === 1 ? 'page' : 'pages'}`}
-                    </span>
-                    <DeleteButton book={book} onDelete={handleDeleteBook} />
+                  <div>
+                    <button type="button" className="stretch" onClick={() => onSelectBook(book)}><span className="book-text">{book.title}</span></button>
+                    <span className="soft small">Page {pageOf(book)} of {book.totalPages}{book.lastOpened ? ` · ${openedWhen(book.lastOpened)}` : ''}</span>
                   </div>
+                  <ChevronRight size={20} aria-hidden="true" />
                 </li>
               ))}
             </ul>
           </section>
+        )}
+
+        {library && others.length > 0 && (
+          <section aria-labelledby="shelf-title">
+            <h2 id="shelf-title">{current ? 'Other books' : 'Your books'}</h2>
+            <ul className="shelf">{bookList(others, true)}</ul>
+          </section>
+        )}
+
+        {page === 'stats' && <StatsView books={books} savedWords={savedWords} />}
+
+        {page === 'settings' && (
+          <div className="settings">
+            <div className="page-title">
+              <h1>Settings</h1>
+              <p className="soft">Your profile and account.</p>
+            </div>
+            <div className="set-card">
+              <div className="set-row">
+                <div><strong>Name</strong><span className="soft small">{effectiveProfile?.full_name || 'Not added yet'}</span></div>
+                <button type="button" className="btn btn-small" onClick={() => setShowProfileModal(true)}><User size={18} aria-hidden="true" />Edit profile</button>
+              </div>
+              {effectiveProfile?.email && (
+                <div className="set-row">
+                  <div><strong>Email</strong><span className="soft small">{effectiveProfile.email}</span></div>
+                </div>
+              )}
+            </div>
+            <div className="set-card">
+              {(isPremium || trialDaysLeft > 0) && (
+                <div className="set-row">
+                  <div><strong>Plan</strong><span className="soft small">{isPremium ? 'Subscription active' : `Free trial, ${trialDaysLeft} ${trialDaysLeft === 1 ? 'day' : 'days'} left`}</span></div>
+                </div>
+              )}
+              <div className="set-row">
+                <div><strong>Storage</strong><span className="soft small">{storageInfo ? `${storageInfo.usedMB} MB used on this device` : 'Books kept on this device'}</span></div>
+                <button type="button" className="btn btn-small" onClick={() => setShowStorageModal(true)}><HardDrive size={18} aria-hidden="true" />Storage</button>
+              </div>
+              <div className="set-row">
+                <div><strong>Sign out</strong><span className="soft small">Your books stay on this device.</span></div>
+                <button type="button" className="btn btn-small" onClick={handleSignOut}><LogOut size={18} aria-hidden="true" />Sign out</button>
+              </div>
+            </div>
+          </div>
         )}
       </main>
 
@@ -359,55 +482,5 @@ function DeleteButton({ book, onDelete }) {
     <button type="button" className="icon-btn delete-book" onClick={() => onDelete(book.id, book.title)} aria-label={`Delete ${book.title}`} title="Delete">
       <Trash2 size={18} aria-hidden="true" />
     </button>
-  )
-}
-
-// The first page, or a plain cloth cover when there is no picture
-function Cover({ book }) {
-  if (book.thumbnail) return <img className="cover" src={book.thumbnail} alt="" loading="lazy" />
-  const tone = [...book.title].reduce((sum, c) => sum + c.codePointAt(0), 0) % 4
-  return <div className={`cover cover-cloth cover-${tone} book-text`} aria-hidden="true" data-initial={[...book.title.trim()][0] || '?'} />
-}
-
-function AccountMenu({ profile, onProfile, onStorage, onSignOut }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-  useBackToClose(open, () => setOpen(false))
-
-  useEffect(() => {
-    if (!open) return
-    const outside = (e) => { if (!ref.current.contains(e.target)) setOpen(false) }
-    const escape = (e) => { if (e.key === 'Escape') { setOpen(false); ref.current.querySelector('button').focus() } }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
-
-  const choose = (action) => () => { setOpen(false); action() }
-
-  return (
-    <div className="menu" ref={ref}>
-      <button type="button" className="btn btn-small" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <User size={18} aria-hidden="true" />
-        <span>Account</span>
-        <ChevronDown size={16} aria-hidden="true" className="menu-arrow" />
-      </button>
-      {open && (
-        <div className="menu-list">
-          {(profile?.full_name || profile?.email) && (
-            <p className="menu-who">
-              {profile.full_name && <strong>{profile.full_name}</strong>}
-              <span className="soft small">{profile.email}</span>
-            </p>
-          )}
-          <button type="button" onClick={choose(onProfile)}><User size={18} aria-hidden="true" />Profile</button>
-          <button type="button" onClick={choose(onStorage)}><HardDrive size={18} aria-hidden="true" />Storage</button>
-          <button type="button" onClick={choose(onSignOut)}><LogOut size={18} aria-hidden="true" />Sign out</button>
-        </div>
-      )}
-    </div>
   )
 }

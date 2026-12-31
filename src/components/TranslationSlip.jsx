@@ -92,7 +92,7 @@ export default function TranslationSlip({
       const below = height <= roomBelow || (height > roomAbove && roomBelow >= roomAbove)
       const shown = Math.min(height, Math.max(160, below ? roomBelow : roomAbove))
       const top = below ? rect.bottom + 8 : rect.top - 8 - shown
-      slip.style.left = `${Math.max(12, Math.min(rect.left - 8, window.innerWidth - width - 12))}px`
+      slip.style.left = `${Math.max(area.left + 12, Math.min(rect.left - 8, area.right - width - 12))}px` // inside the reader card
       slip.style.top = `${Math.max(area.top + 8, Math.min(top, area.bottom - 8 - shown))}px`
       if (shown < height) slip.style.maxHeight = `${shown}px`
     }
