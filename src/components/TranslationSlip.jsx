@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Volume2, Bookmark, BookmarkCheck, X, Copy, Check } from 'lucide-react'
 import { translateWord, fetchSynonyms } from '../services/translationService'
+import { logWordLookup } from '../services/wordLookupService'
 
 export default function TranslationSlip({
   word,
@@ -31,6 +32,7 @@ export default function TranslationSlip({
     const loadData = async () => {
       // 1. Fetch translation (resolves first/independently)
       const transRes = await translateWord(word, sourceLang, targetLang, sentenceContext)
+      logWordLookup({ word, translation: transRes, sourceLang, targetLang })
       if (isMounted) {
         setTranslation(transRes)
         setLoading(false)
@@ -241,7 +243,9 @@ export default function TranslationSlip({
         }}>
           {loading ? (
             <span style={{ color: '#64748b', fontSize: '0.85rem', fontWeight: 500 }}>Translating…</span>
-          ) : translation}
+          ) : translation || (
+            <span style={{ color: '#f59e0b', fontSize: '0.85rem', fontWeight: 500 }}>No translation right now. Close and tap again.</span>
+          )}
         </div>
 
         {/* Synonyms Section */}

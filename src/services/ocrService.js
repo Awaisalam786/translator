@@ -155,7 +155,7 @@ export async function recognizePageWithCache(bookId, pageNum, canvas, dpr = 1, l
   if (!canvas || canvas.width === 0 || canvas.height === 0) return []
 
   const targetLang = normalizeOcrLang(lang)
-  const cacheKey = `ocr_tokens_${bookId || 'pdf'}_p${pageNum}`
+  const cacheKey = `ocr_tokens_v2_${bookId || 'pdf'}_p${pageNum}`
   const cssWidth = Math.floor(canvas.width / dpr)
   const cssHeight = Math.floor(canvas.height / dpr)
 
@@ -228,6 +228,7 @@ export async function recognizePageWithCache(bookId, pageNum, canvas, dpr = 1, l
 
       tokens.push({
         word: clean,
+        raw: rawText,
         normX,
         normY,
         normW,
@@ -290,7 +291,7 @@ export async function recognizeTapCrop(canvas, domX, domY, dpr = 1, lang = 'deu'
 
     if (!words.length) return null
 
-    // Find the word closest to the tap center
+    // Find the word under the tap, or the nearest one if it is within a finger's reach
     const localCenterX = canvasX - cropX
     const localCenterY = canvasY - cropY
 
@@ -303,11 +304,11 @@ export async function recognizeTapCrop(canvas, domX, domY, dpr = 1, lang = 'deu'
       if (!clean || clean.length < 1) continue
 
       const bbox = w.bbox || { x0: 0, y0: 0, x1: cropW, y1: cropH }
-      const bx = (bbox.x0 + bbox.x1) / 2
-      const by = (bbox.y0 + bbox.y1) / 2
-      const dist = Math.hypot(bx - localCenterX, by - localCenterY)
+      const dx = Math.max(bbox.x0 - localCenterX, 0, localCenterX - bbox.x1)
+      const dy = Math.max(bbox.y0 - localCenterY, 0, localCenterY - bbox.y1)
+      const dist = Math.hypot(dx, dy)
 
-      if (dist < minDistance) {
+      if (dist <= 14 * dpr && dist < minDistance) {
         minDistance = dist
         const absCanvasX = cropX + bbox.x0
         const absCanvasY = cropY + bbox.y0

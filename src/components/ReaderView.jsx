@@ -4,6 +4,7 @@ import { getLargeData, saveBooksMetadata, getBooksMetadata } from '../services/s
 import TranslationSlip from './TranslationSlip'
 import VisualPdfReader from './VisualPdfReader'
 import StorageModal from './StorageModal'
+import { splitWords, joinBrokenWords, sentenceFinder, addSentences, findTokenAt } from '../services/wordTokens'
 
 export default function ReaderView({
   book,
@@ -483,14 +484,15 @@ export default function ReaderView({
                 bookId={book.id}
                 sourceLang={book.sourceLang || 'de'}
                 currentPage={currentPage}
-                onSelectWord={(word, rect) => handleWordTap(word, '', rect)}
+                onSelectWord={handleWordTap}
               />
             )}
 
             {/* TYPE B: Text (.txt) Book */}
             {book.type === 'txt' && Array.isArray(bookData) && (
               <TextViewer
-                pageText={bookData[currentPage - 1] || ''}
+                pageText={bookData[currentPage - 1]?.text ?? bookData[currentPage - 1]}
+                sourceLang={book.sourceLang || 'de'}
                 selectedTokenKey={selectedTokenKey}
                 onWordTap={handleWordTap}
               />
@@ -501,6 +503,7 @@ export default function ReaderView({
               <PhotoPageViewer
                 imageDataUrl={bookData.pageImages[currentPage - 1]}
                 ocrData={bookData.ocrPages?.[currentPage - 1]}
+                sourceLang={book.sourceLang || 'de'}
                 selectedTokenKey={selectedTokenKey}
                 onWordTap={handleWordTap}
               />
@@ -529,12 +532,12 @@ export default function ReaderView({
 
 // ── Text Page Component (spans for every word) ─────────────────────────────────
 
-function TextViewer({ pageText, selectedTokenKey, onWordTap }) {
+function TextViewer({ pageText, sourceLang, selectedTokenKey, onWordTap }) {
   if (!pageText) {
     return <div style={{ color: '#94a3b8' }}>Page unavailable</div>
   }
 
-  const paragraphs = pageText.split('\n\n')
+  const paragraphs = joinBrokenWords(pageText).split(/\r?\n\r?\n/)
 
   return (
     <div style={{
@@ -553,13 +556,11 @@ function TextViewer({ pageText, selectedTokenKey, onWordTap }) {
       letterSpacing: '0.01em'
     }}>
       {paragraphs.map((para, pIdx) => {
-        const tokens = para.split(/(\s+)/)
+        const sentenceAt = sentenceFinder(para, sourceLang)
         return (
           <p key={pIdx} style={{ marginBottom: '1.4em', marginTop: 0 }}>
-            {tokens.map((token, tIdx) => {
-              if (/^\s+$/.test(token)) {
-                return token
-              }
+            {splitWords(para).map(({ text: token, isWord, index }, tIdx) => {
+              if (!isWord) return token
               const key = `${pIdx}_${tIdx}`
               const isSelected = selectedTokenKey === key
 
@@ -569,17 +570,16 @@ function TextViewer({ pageText, selectedTokenKey, onWordTap }) {
                   onClick={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect()
                     const fs = window.getComputedStyle(e.currentTarget).fontSize
-                    onWordTap(token, para, rect, key, fs)
+                    onWordTap(token, sentenceAt(index), rect, key, fs)
                   }}
                   className="tappable-word"
                   style={{
                     cursor: 'pointer',
                     borderRadius: '4px',
-                    padding: '2px 4px',
+                    padding: '4px 0',
                     backgroundColor: isSelected ? '#d97706' : 'transparent',
                     color: isSelected ? '#ffffff' : 'inherit',
-                    fontWeight: isSelected ? 700 : 'normal',
-                    transition: 'all 0.1s ease'
+                    transition: 'background-color 0.1s ease'
                   }}
                 >
                   {token}
@@ -595,15 +595,32 @@ function TextViewer({ pageText, selectedTokenKey, onWordTap }) {
 
 // ── Photo Page Component with OCR Interactive Word Overlay ─────────────────────
 
-function PhotoPageViewer({ imageDataUrl, ocrData, selectedTokenKey, onWordTap }) {
+function PhotoPageViewer({ imageDataUrl, ocrData, sourceLang, selectedTokenKey, onWordTap }) {
   if (!imageDataUrl) {
     return <div style={{ color: '#94a3b8' }}>Page image unavailable</div>
   }
 
   const words = ocrData?.words || []
 
+  // The boxes are small on a phone, so pick the word nearest to the finger
+  const handleTap = (e) => {
+    if (!words.length) return
+    const page = e.currentTarget.getBoundingClientRect()
+    const scaleX = page.width / ocrData.imageWidth
+    const scaleY = page.height / ocrData.imageHeight
+    const tokens = addSentences(words, sourceLang).map(w => ({
+      ...w, x: w.x * scaleX, y: w.y * scaleY, w: w.width * scaleX, h: w.height * scaleY
+    }))
+    const hit = findTokenAt(tokens, e.clientX - page.left, e.clientY - page.top)
+    if (!hit) return
+    const left = page.left + hit.x
+    const top = page.top + hit.y
+    onWordTap(hit.word, hit.sentence, { left, top, right: left + hit.w, bottom: top + hit.h, width: hit.w, height: hit.h }, `ocr_${hit.group}`)
+  }
+
   return (
     <div
+      onClick={handleTap}
       style={{
         position: 'relative',
         maxWidth: '800px',
@@ -637,10 +654,6 @@ function PhotoPageViewer({ imageDataUrl, ocrData, selectedTokenKey, onWordTap })
         return (
           <div
             key={idx}
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect()
-              onWordTap(w.word, ocrData.text, rect, key)
-            }}
             className="ocr-word-hitbox"
             style={{
               position: 'absolute',

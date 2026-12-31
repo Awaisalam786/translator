@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react'
 import {
   ShieldCheck, Key, CreditCard, Settings, Megaphone, CheckCircle2, XCircle,
-  Copy, Check, Plus, RefreshCw, DollarSign, Users, LogOut, ArrowRight, Database,
+  BookOpen, Copy, Check, Plus, RefreshCw, DollarSign, Users, LogOut, ArrowRight, Database,
   TrendingUp, Activity, Search, Trash2, Lock, UserCheck, ShieldAlert, BarChart2
 } from 'lucide-react'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts'
 
+import DictionaryEditor from './DictionaryEditor'
 import {
   fetchSupabaseSettings, updateSupabaseSettings,
   fetchSupabaseLicenses, generateSupabaseLicense,
@@ -15,19 +16,27 @@ import {
   fetchSupabaseAnnouncements, publishSupabaseAnnouncement,
   fetchSupabaseAnnouncementBar, updateSupabaseAnnouncementBar,
   fetchSupabaseProfiles, deleteUserAccount,
+  fetchWordLookups, isSupabaseAdmin,
   getSupabaseCredentials, configureSupabase,
   supabaseAdminLogin, supabaseAdminLogout, getSupabaseUser
 } from './services/supabaseService'
 
-const usageTrendData = [
-  { day: 'Mon', revenue: 1500, signups: 4, translations: 120 },
-  { day: 'Tue', revenue: 2000, signups: 6, translations: 190 },
-  { day: 'Wed', revenue: 1000, signups: 3, translations: 140 },
-  { day: 'Thu', revenue: 3500, signups: 9, translations: 280 },
-  { day: 'Fri', revenue: 2500, signups: 7, translations: 230 },
-  { day: 'Sat', revenue: 4000, signups: 12, translations: 340 },
-  { day: 'Sun', revenue: 3000, signups: 8, translations: 290 }
-]
+// Last 7 days (Pakistan time) of approved payments and word lookups
+const dayKey = (date) => new Date(date).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })
+
+function buildTrend(payments, daily) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(Date.now() - (6 - i) * 86400000)
+    const key = dayKey(date)
+    return {
+      day: date.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Asia/Karachi' }),
+      revenue: payments
+        .filter(p => p.status === 'Approved' && p.createdAt && dayKey(p.createdAt) === key)
+        .reduce((sum, p) => sum + Number(p.amount || 0), 0),
+      translations: daily[key] || 0
+    }
+  })
+}
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState(false)
@@ -43,6 +52,8 @@ export default function App() {
   const [userSearch, setUserSearch] = useState('')
 
   const [usersList, setUsersList] = useState([])
+  const [lookups, setLookups] = useState({ error: '', recent: [], total: 0, daily: {}, top: [] })
+  const [hasDataAccess, setHasDataAccess] = useState(true)
   const [licenses, setLicenses] = useState([])
   const [payments, setPayments] = useState([])
   const [announcements, setAnnouncements] = useState([])
@@ -86,13 +97,15 @@ export default function App() {
   const fetchAllData = async () => {
     setLoading(true)
 
-    const [supSet, supLic, supPay, supAnn, supPro, supBar] = await Promise.all([
+    const [supSet, supLic, supPay, supAnn, supPro, supBar, words, adminOk] = await Promise.all([
       fetchSupabaseSettings(),
       fetchSupabaseLicenses(),
       fetchSupabasePayments(),
       fetchSupabaseAnnouncements(),
       fetchSupabaseProfiles(),
-      fetchSupabaseAnnouncementBar()
+      fetchSupabaseAnnouncementBar(),
+      fetchWordLookups(),
+      isSupabaseAdmin()
     ])
 
     if (supSet) setSettings(supSet)
@@ -101,6 +114,8 @@ export default function App() {
     if (supAnn) setAnnouncements(supAnn)
     if (supPro) setUsersList(supPro)
     if (supBar) setAnnBar(supBar)
+    setLookups(words)
+    setHasDataAccess(adminOk)
 
     setLoading(false)
   }
@@ -374,6 +389,19 @@ export default function App() {
             </button>
 
             <button
+              onClick={() => setActiveTab('words')}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '10px',
+                backgroundColor: activeTab === 'words' ? '#10b981' : 'transparent',
+                color: activeTab === 'words' ? '#ffffff' : '#94a3b8',
+                border: 'none', fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer', textAlign: 'left'
+              }}
+            >
+              <BookOpen size={18} />
+              <span>Words</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('payments')}
               style={{
                 display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '10px',
@@ -451,6 +479,7 @@ export default function App() {
             <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: '0 0 4px 0', color: '#f8fafc' }}>
               {activeTab === 'analytics' && 'Analytics & Usage Trends'}
               {activeTab === 'users' && 'User Management & RBAC Roles'}
+              {activeTab === 'words' && 'Words Students Looked Up'}
               {activeTab === 'payments' && 'Payment Submissions & Approvals'}
               {activeTab === 'licenses' && 'Activation Keys Database'}
               {activeTab === 'settings' && 'Payment Account & Fee Settings'}
@@ -473,6 +502,12 @@ export default function App() {
             <span>Refresh</span>
           </button>
         </div>
+
+        {!hasDataAccess && (
+          <div style={{ backgroundColor: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.4)', borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', color: '#fbbf24', fontSize: '0.88rem' }}>
+            This login is not an admin in Supabase, so the database hides user, payment and word data. Log out and sign in with a Supabase account whose profile role is "admin".
+          </div>
+        )}
 
         {activeTab === 'analytics' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -499,7 +534,7 @@ export default function App() {
               <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', color: '#f8fafc' }}>Weekly Revenue & Word Lookup Volume</h3>
               <div style={{ width: '100%', height: 300 }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={usageTrendData}>
+                  <AreaChart data={buildTrend(payments, lookups.daily)}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
                     <XAxis dataKey="day" stroke="#94a3b8" />
                     <YAxis stroke="#94a3b8" />
@@ -568,6 +603,56 @@ export default function App() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'words' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            {lookups.error && (
+              <div style={{ backgroundColor: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: '10px', padding: '12px 16px', color: '#fca5a5', fontSize: '0.85rem' }}>
+                Could not load words: {lookups.error}
+              </div>
+            )}
+
+            <div style={{ backgroundColor: '#1a1d2e', borderRadius: '14px', padding: '20px', border: '1px solid rgba(255,255,255,0.08)' }}>
+              <DictionaryEditor />
+            </div>
+
+            <div style={{ backgroundColor: '#1a1d2e', borderRadius: '14px', padding: '20px', border: '1px solid rgba(255,255,255,0.08)' }}>
+              <h3 style={{ margin: '0 0 14px 0', fontSize: '1rem', color: '#f8fafc' }}>Most Looked-Up Words</h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {lookups.top.length === 0 && <span style={{ color: '#94a3b8', fontSize: '0.85rem' }}>No words yet.</span>}
+                {lookups.top.map(t => (
+                  <span key={t.word} style={{ backgroundColor: '#12151e', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '6px 12px', fontSize: '0.85rem' }}>
+                    {t.word} <strong style={{ color: '#38bdf8' }}>{t.count}</strong>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ backgroundColor: '#1a1d2e', borderRadius: '14px', padding: '20px', border: '1px solid rgba(255,255,255,0.08)' }}>
+              <h3 style={{ margin: '0 0 14px 0', fontSize: '1rem', color: '#f8fafc' }}>Latest Lookups ({lookups.recent.length} of {lookups.total})</h3>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8' }}>
+                      {['Word', 'Translation', 'Languages', 'User', 'Time'].map(h => <th key={h} style={{ padding: '12px' }}>{h}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lookups.recent.map(l => (
+                      <tr key={l.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                        <td style={{ padding: '12px', fontWeight: 600, color: '#f8fafc' }}>{l.word}</td>
+                        <td style={{ padding: '12px', color: l.translation ? '#38bdf8' : '#f59e0b' }}>{l.translation || 'No translation'}</td>
+                        <td style={{ padding: '12px', color: '#94a3b8' }}>{l.source_lang} → {l.target_lang}</td>
+                        <td style={{ padding: '12px', color: '#94a3b8' }}>{usersList.find(u => u.id === l.user_id)?.email || 'Unknown'}</td>
+                        <td style={{ padding: '12px', color: '#94a3b8' }}>{new Date(l.created_at).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}

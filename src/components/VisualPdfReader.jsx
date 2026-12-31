@@ -4,6 +4,7 @@ import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { ZoomIn, ZoomOut, Loader2, Maximize2, Minimize2, AlertTriangle } from 'lucide-react'
 import { logMobileDebug } from './DebugOverlay'
 import { recognizePageWithCache, recognizeTapCrop, getTapWorker } from '../services/ocrService'
+import { buildTokens, addSentences, findTokenAt } from '../services/wordTokens'
 
 // Set local PDF.js worker from local Vite build bundle (0ms offline load, never times out)
 try {
@@ -228,57 +229,28 @@ export default function VisualPdfReader({
           } catch (e2) {}
         }
 
-        const textItemsList = content?.items || []
-        const tokens = []
+        const mCtx = document.createElement('canvas').getContext('2d')
+        const pieces = []
 
-        const measureCanvas = document.createElement('canvas')
-        const mCtx = measureCanvas.getContext('2d')
-
-        for (const it of textItemsList) {
-          if (!it.str || !it.str.trim()) continue
+        for (const it of content?.items || []) {
+          if (!it.str) continue
 
           const tx = pdfjsLib.Util.transform(viewport.transform, it.transform)
-          const fontScaleX = Math.hypot(tx[0], tx[1]) / dpr
-          const fontScaleY = Math.hypot(tx[2], tx[3]) / dpr || fontScaleX
-          const lineX = Math.floor(tx[4] / dpr)
-          const baselineY = Math.floor(tx[5] / dpr)
-          // Baseline alignment: font ascent is typically 85-90% of font height
-          const lineY = Math.floor(baselineY - (fontScaleY * 0.9))
-          const lineH = Math.ceil(fontScaleY * 1.35)
-          const totalW = Math.ceil(it.width * effectiveScale)
+          const size = Math.hypot(tx[2], tx[3]) / dpr || Math.hypot(tx[0], tx[1]) / dpr
+          const width = it.width * effectiveScale
+          const str = it.str.normalize('NFC')
 
-          const fullStr = (it.str || '').normalize('NFC').replace(/[\u00AD\u200B\uFEFF\u200E\u200F\u00A0]/g, ' ')
+          // Character positions: measured in a similar font, scaled to the real width
+          mCtx.font = `${size}px ${content.styles?.[it.fontName]?.fontFamily || 'sans-serif'}`
+          const measured = mCtx.measureText(str).width
+          const ratio = measured > 0 ? width / measured : 0
+          const edges = [0]
+          for (let i = 1; i <= str.length; i++) edges.push(mCtx.measureText(str.slice(0, i)).width * ratio)
 
-          mCtx.font = `${Math.round(fontScaleY)}px sans-serif`
-          const measuredTotalW = mCtx.measureText(fullStr).width || totalW
-          const scaleRatio = measuredTotalW > 0 ? (totalW / measuredTotalW) : 1.0
-
-          const regex = /[\p{L}\p{M}\p{N}'-]+/gu
-          let match
-
-          while ((match = regex.exec(fullStr)) !== null) {
-            const rawWord = match[0]
-            const cleanWord = rawWord.replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, '').trim()
-            if (!cleanWord || cleanWord.length < 1) continue
-
-            const prefix = fullStr.substring(0, match.index)
-            const prefixW = mCtx.measureText(prefix).width * scaleRatio
-            const rawWordW = mCtx.measureText(rawWord).width * scaleRatio
-
-            const wordX = Math.floor(lineX + prefixW)
-            const wordW = Math.max(14, Math.ceil(rawWordW))
-
-            tokens.push({
-              word: cleanWord,
-              x: wordX,
-              y: lineY,
-              w: wordW,
-              h: lineH,
-              cx: wordX + wordW / 2,
-              cy: lineY + lineH / 2
-            })
-          }
+          pieces.push({ str, x: tx[4] / dpr, baseline: tx[5] / dpr, size, edges })
         }
+
+        const tokens = buildTokens(pieces, sourceLang)
 
         if (cancelled) return
 
@@ -295,7 +267,7 @@ export default function VisualPdfReader({
               setIsOcrScanning(false)
               if (ocrTokens && ocrTokens.length > 0) {
                 logMobileDebug(`[VisualPdfReader] ✅ OCR complete! Added ${ocrTokens.length} interactive words to Page ${currentPage}`)
-                setTextItems(ocrTokens)
+                setTextItems(addSentences(ocrTokens, sourceLang))
               }
             })
             .catch(err => {
@@ -348,7 +320,7 @@ export default function VisualPdfReader({
     }
 
     logMobileDebug(`[VisualPdfReader] 🎯 Selected Word: "${token.word}"`)
-    onSelectWord(token.word, clickRect)
+    onSelectWord(token.word, token.sentence || '', clickRect)
   }, [onSelectWord])
 
   // ── Mobile Touch & Click Tap-to-Translate Fallback Handler ────────────────
@@ -361,52 +333,13 @@ export default function VisualPdfReader({
     const domX = clientX - rect.left
     const domY = clientY - rect.top
 
-    // 1. Check existing tokens with generous finger touch padding
-    let matchedToken = null
-    const padX = 12
-    const padY = 10
-
-    for (const token of textItems) {
-      if (domX >= (token.x - padX) && domX <= (token.x + token.w + padX) &&
-          domY >= (token.y - padY) && domY <= (token.y + token.h + padY)) {
-        matchedToken = token
-        break
-      }
-    }
-
-    // 2. Same-Row Horizontal Search (Within 50px)
-    if (!matchedToken) {
-      let minRowXDist = 50
-      for (const token of textItems) {
-        const inSameRow = (domY >= (token.y - 14) && domY <= (token.y + token.h + 14))
-        if (inSameRow) {
-          const xDist = Math.abs(domX - token.cx)
-          if (xDist < minRowXDist) {
-            minRowXDist = xDist
-            matchedToken = token
-          }
-        }
-      }
-    }
-
-    // 3. Generous Radius Search (Within 35px)
-    if (!matchedToken) {
-      let minFallbackDist = 35
-      for (const token of textItems) {
-        const dist = Math.hypot(domX - token.cx, domY - token.cy)
-        if (dist < minFallbackDist) {
-          minFallbackDist = dist
-          matchedToken = token
-        }
-      }
-    }
-
+    const matchedToken = findTokenAt(textItems, domX, domY)
     if (matchedToken) {
       selectToken(matchedToken)
       return
     }
 
-    // 4. INSTANT TAP-TO-OCR FALLBACK: For Scanned / Image PDFs ("Pixel Words")
+    // INSTANT TAP-TO-OCR FALLBACK: For Scanned / Image PDFs ("Pixel Words")
     logMobileDebug(`[VisualPdfReader] Tap at (${Math.round(domX)}, ${Math.round(domY)}) - running Instant Tap OCR...`)
     setTapScanningPos({ x: domX, y: domY })
 
@@ -456,18 +389,6 @@ export default function VisualPdfReader({
       return
     }
 
-    // Single click / tap: find target token directly from clicked DOM span
-    const wordSpan = e.target.closest('.pdf-text-word')
-    if (wordSpan && wordSpan.dataset.tokenIdx != null) {
-      const idx = Number(wordSpan.dataset.tokenIdx)
-      const token = textItems[idx]
-      if (token) {
-        selectToken(token)
-        return
-      }
-    }
-
-    // Fallback: clicked on canvas or between tokens
     handleTapOnPage(e.clientX, e.clientY)
   }
 
@@ -703,14 +624,16 @@ export default function VisualPdfReader({
                 }}
               >
                 {/* Active Tapped Word Highlight Box: Subtle blue border/fill */}
-                {selectedWordToken && (
+                {selectedWordToken && textItems.filter(t => t === selectedWordToken || (t.group != null && t.group === selectedWordToken.group)).map((t, i) => (
                   <div
+                    key={i}
+                    className="pdf-word-highlight"
                     style={{
                       position: 'absolute',
-                      left: `${selectedWordToken.x - 1}px`,
-                      top: `${selectedWordToken.y - 1}px`,
-                      width: `${selectedWordToken.w + 2}px`,
-                      height: `${selectedWordToken.h + 2}px`,
+                      left: `${t.x - 1}px`,
+                      top: `${t.y - 1}px`,
+                      width: `${t.w + 2}px`,
+                      height: `${t.h + 2}px`,
                       backgroundColor: 'rgba(59, 130, 246, 0.12)',
                       border: '1.5px solid rgba(59, 130, 246, 0.8)',
                       borderRadius: '3px',
@@ -720,7 +643,7 @@ export default function VisualPdfReader({
                       transition: 'all 0.15s ease-out'
                     }}
                   />
-                )}
+                ))}
 
                 {/* Real Selectable Text Word Spans */}
                 {textItems.map((token, idx) => (

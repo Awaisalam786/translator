@@ -99,6 +99,50 @@ export async function fetchSupabaseProfiles() {
   return []
 }
 
+// ── Words Students Looked Up ──────────────────────────────────────────────────
+export async function fetchWordLookups() {
+  const [recent, stats] = await Promise.all([
+    supabase.from('word_lookups').select('*').order('created_at', { ascending: false }).limit(200),
+    supabase.rpc('word_lookup_stats')
+  ])
+  const error = recent.error || stats.error
+  if (error) {
+    console.warn('[Supabase] fetchWordLookups error:', error)
+    return { error: error.message, recent: [], total: 0, daily: {}, top: [] }
+  }
+  return { error: '', recent: recent.data, ...stats.data }
+}
+
+// ── Shared Dictionary ─────────────────────────────────────────────────────────
+const dictionaryRow = (query, d) => query
+  .eq('source_lang', d.source_lang).eq('target_lang', d.target_lang).eq('word', d.word)
+
+export async function fetchDictionary(search = '') {
+  let query = supabase.from('dictionary')
+    .select('source_lang, target_lang, word, translation, created_at', { count: 'exact' })
+    .order('created_at', { ascending: false }).limit(100)
+  if (search.trim()) query = query.ilike('word', `%${search.trim().replace(/[\\%_]/g, '\\$&')}%`)
+  const { data, count, error } = await query
+  return { error: error?.message || '', rows: data || [], count: count || 0 }
+}
+
+// Row security skips rows silently for non-admins, so check that a row really changed
+export async function updateDictionaryWord(d, translation) {
+  const { data, error } = await dictionaryRow(supabase.from('dictionary').update({ translation }), d).select('word')
+  return error?.message || (data.length ? '' : 'Not changed. Is this login an admin?')
+}
+
+export async function deleteDictionaryWord(d) {
+  const { data, error } = await dictionaryRow(supabase.from('dictionary').delete(), d).select('word')
+  return error?.message || (data.length ? '' : 'Not deleted. Is this login an admin?')
+}
+
+// Row security hides all data from anyone who is not an admin in the profiles table
+export async function isSupabaseAdmin() {
+  const { data, error } = await supabase.rpc('is_admin')
+  return !error && data === true
+}
+
 // ── Fetch Settings from Supabase ──────────────────────────────────────────────
 export async function fetchSupabaseSettings() {
   try {
@@ -207,7 +251,8 @@ export async function fetchSupabasePayments() {
         amount: p.amount,
         status: p.status,
         date: p.date,
-        generatedKey: p.generated_key
+        generatedKey: p.generated_key,
+        createdAt: p.created_at
       }))
     }
   } catch (e) {

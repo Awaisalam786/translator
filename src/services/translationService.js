@@ -1,9 +1,10 @@
 import { logMobileDebug } from '../components/DebugOverlay'
+import { supabase } from './announcementService'
+import { findInDictionary, addToDictionary } from './dictionaryStore'
 
 // Translation, Synonyms & Pronunciation Pipeline
 
 const GOOGLE_GTX_URL = 'https://translate.googleapis.com/translate_a/single'
-const MYMEMORY_URL = 'https://api.mymemory.translated.net/get'
 const OPENTHESAURUS_DE_URL = 'https://www.openthesaurus.de/synonyme/search'
 const DATAMUSE_URL = 'https://api.datamuse.com/words'
 
@@ -22,65 +23,76 @@ function sanitizeText(str) {
 
 // ── 1. Translation ─────────────────────────────────────────────────────────────
 
+const trimToWord = (word) => (word || '').replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '')
+
+// Our own endpoint (api/translate.js): Google Apps Script, with the sentence as context.
+async function translateInContext(word, sourceLang, targetLang, sentence) {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) return null
+  const res = await fetch('/api/translate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify({ word, sentence, from: sourceLang, to: targetLang }),
+    signal: AbortSignal.timeout(8000)
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return sanitizeText((await res.json()).translation)
+}
+
+// Google, straight from the reader's own browser. Translates the word alone.
+async function translateWithGoogle(word, sourceLang, targetLang) {
+  const url = `${GOOGLE_GTX_URL}?client=gtx&sl=${sourceLang}&tl=${targetLang}&dt=t&q=${encodeURIComponent(word)}`
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return sanitizeText((await res.json())?.[0]?.[0]?.[0])
+}
+
+// Returns null when the word could not be translated.
 export async function translateWord(word, sourceLang = 'de', targetLang = 'en', sentenceContext = '') {
-  if (!word || !word.trim()) return '—'
-
-  const cleanWord = word.trim().replace(/^[^a-zA-Z\u00C0-\u024F\u1E00-\u1EFF]+|[^a-zA-Z\u00C0-\u024F\u1E00-\u1EFF]+$/g, '')
+  const cleanWord = trimToWord(word)
   if (!cleanWord) return '—'
+  if (sourceLang === targetLang) return cleanWord
 
-  const cacheKey = `${cleanWord.toLowerCase()}_${sourceLang}_${targetLang}`
-  if (translationCache.has(cacheKey)) {
-    const cached = translationCache.get(cacheKey)
-    logMobileDebug(`[TranslationService] ➔ Cache hit for "${cleanWord}": "${cached}"`)
-    return cached
-  }
+  // Kept for this visit. The sentence matters only for backup answers, but one key serves both.
+  // Case is kept: "Bank" and "bank" can differ in German.
+  const cacheKey = JSON.stringify([cleanWord, sourceLang, targetLang, sentenceContext])
+  if (translationCache.has(cacheKey)) return translationCache.get(cacheKey)
 
-  logMobileDebug(`[TranslationService] ➔ Translating word: "${cleanWord}" (${sourceLang} ➔ ${targetLang})`)
-
-  // 1. Try Google GTX with auto source language detection (prevents language misclassification & MyMemory garbage fallback)
+  // 1. The shared word list: any word a student has tapped before
   try {
-    const srcParam = (sourceLang && sourceLang !== targetLang) ? sourceLang : 'auto'
-    const url = `${GOOGLE_GTX_URL}?client=gtx&sl=${srcParam}&tl=${targetLang}&dt=t&q=${encodeURIComponent(cleanWord)}`
-    const res = await fetch(url)
-    if (res.ok) {
-      const data = await res.json()
-      // data[0][0][0] is translated string
-      if (data && data[0] && data[0][0] && data[0][0][0]) {
-        const translated = sanitizeText(data[0][0][0])
-        if (translated) {
-          logMobileDebug(`[TranslationService] ✅ Google GTX Result for "${cleanWord}": "${translated}"`)
-          translationCache.set(cacheKey, translated)
-          return translated
-        }
-      }
+    const known = await findInDictionary(cleanWord, sourceLang, targetLang)
+    if (known) {
+      translationCache.set(cacheKey, known)
+      return known
     }
   } catch (err) {
-    logMobileDebug(`⚠️ [TranslationService] Google GTX network error for "${cleanWord}": ${err.message}`)
+    logMobileDebug(`⚠️ [TranslationService] Dictionary failed for "${cleanWord}": ${err.message}`)
   }
 
-  // 2. Fallback: MyMemory free translation API
+  // 2. A new word: ask Google once and add it to the list for everyone
   try {
-    const langpair = `${sourceLang === targetLang ? 'auto' : sourceLang}|${targetLang}`
-    const url = `${MYMEMORY_URL}?q=${encodeURIComponent(cleanWord)}&langpair=${encodeURIComponent(langpair)}`
-    const res = await fetch(url)
-    if (res.ok) {
-      const data = await res.json()
-      const t = data?.responseData?.translatedText
-      if (t && !t.includes('INVALID SOURCE') && !t.includes('PLEASE SELECT') && !t.includes('MYMEMORY')) {
-        const translated = sanitizeText(t)
-        if (translated && translated.toLowerCase() !== cleanWord.toLowerCase()) {
-          logMobileDebug(`[TranslationService] MyMemory Result for "${cleanWord}": "${translated}"`)
-          translationCache.set(cacheKey, translated)
-          return translated
-        }
-      }
+    const translated = await translateWithGoogle(cleanWord, sourceLang, targetLang)
+    if (translated) {
+      translationCache.set(cacheKey, translated)
+      addToDictionary(cleanWord, translated, sourceLang, targetLang).catch(() => {})
+      return translated
     }
   } catch (err) {
-    logMobileDebug(`⚠️ [TranslationService] MyMemory failed: ${err.message}`)
+    logMobileDebug(`⚠️ [TranslationService] Google failed for "${cleanWord}": ${err.message}`)
   }
 
-  // 3. Fallback: Return original clean word if translation fails
-  return cleanWord
+  // 3. Optional backup for when Google blocks the browser. Off until it is set up in Vercel.
+  try {
+    const translated = await translateInContext(cleanWord, sourceLang, targetLang, sentenceContext)
+    if (translated) {
+      translationCache.set(cacheKey, translated)
+      return translated
+    }
+  } catch (err) {
+    logMobileDebug(`⚠️ [TranslationService] Backup failed for "${cleanWord}": ${err.message}`)
+  }
+
+  return null
 }
 
 // ── 2. Synonyms in Original Book Language ──────────────────────────────────────
@@ -88,8 +100,8 @@ export async function translateWord(word, sourceLang = 'de', targetLang = 'en', 
 export async function fetchSynonyms(word, sourceLang = 'de', sentenceContext = '') {
   if (!word || !word.trim()) return []
 
-  const cleanWord = word.trim().replace(/^[^a-zA-Z\u00C0-\u024F\u1E00-\u1EFF]+|[^a-zA-Z\u00C0-\u024F\u1E00-\u1EFF]+$/g, '')
-  if (!cleanWord || cleanWord.length < 2) return []
+  const cleanWord = trimToWord(word)
+  if (cleanWord.length < 2) return []
 
   const cacheKey = `${cleanWord.toLowerCase()}_${sourceLang}`
   if (synonymCache.has(cacheKey)) {
