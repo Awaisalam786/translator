@@ -2,12 +2,10 @@ import React, { useState, useEffect, useContext, useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { AlertCircle, Bookmark, Camera, ChevronDown, FileText, HardDrive, LogOut, Palette, Trash2, User, X } from 'lucide-react'
 import { getBooksMetadata, deleteBookComplete, getStorageStatus } from '../services/storageService'
-import { getPaymentSettings } from '../services/licenseService'
 import ProfileModal from './ProfileModal'
 import StorageModal from './StorageModal'
 import Brand from './Brand'
 import { AccessContext } from './StudentAuthGate'
-import { perMonth } from './AuthScreens'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://ppyaxlytlrjtqdpbtjnk.supabase.co'
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_xfT7EODlWKoMGeJTt7GMHA_qNvN3el-'
@@ -228,7 +226,7 @@ export default function LibraryShelf({ onSelectBook, onOpenDeck, onOpenAdminPane
       <main className={`library-main ${current ? 'has-current' : ''}`}>
         {trialDaysLeft > 0 && !isPremium && (
           <p className="trial-line">
-            Free trial: <strong>{trialDaysLeft} {trialDaysLeft === 1 ? 'day' : 'days'} left</strong>. After that {perMonth(getPaymentSettings().feeAmount)}.
+            Free trial: <strong>{trialDaysLeft} {trialDaysLeft === 1 ? 'day' : 'days'} left</strong>
           </p>
         )}
 

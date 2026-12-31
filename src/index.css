@@ -383,6 +383,24 @@ a.ticker-text { text-decoration: underline; }
   white-space: nowrap;
 }
 
+.pdf-note {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 440px;
+  margin: 0 auto;
+  padding: var(--s2) var(--s2) var(--s2) var(--s4);
+  border-radius: var(--r-control);
+  background: var(--page);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow);
+}
+.pdf-note p { flex: 1; }
+
 .pdf-text-layer { position: absolute; inset: 0; overflow: hidden; }
 .pdf-text-word {
   position: absolute;

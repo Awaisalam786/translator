@@ -1,12 +1,21 @@
 import React, { createContext, useState, useEffect, useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { Loader2 } from 'lucide-react'
-import { getPaymentSettings } from '../services/licenseService'
+import { fetchPaymentSettings } from '../services/licenseService'
 import { SignInScreen, PaymentScreen } from './AuthScreens'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://xyzcompany.supabase.co'
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy_key'
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+
+// Never show a number that is missing or still the example from the setup: money would go astray
+const EXAMPLE_NUMBER = '03001234567'
+const isRealNumber = (number) => {
+  const digits = String(number || '').replace(/\D/g, '')
+  return digits !== '' && digits !== EXAMPLE_NUMBER
+}
+const canBePaid = (settings) =>
+  Boolean(settings) && isRealNumber(settings.jazzcashNumber) && isRealNumber(settings.easypaisaNumber) && settings.fee > 0
 
 // For the trial line in the library
 export const AccessContext = createContext({ trialDaysLeft: 0, isPremium: false })
@@ -39,7 +48,19 @@ export default function StudentAuthGate({ children }) {
   const [submittingPayment, setSubmittingPayment] = useState(false)
   const [paymentSubmitted, setPaymentSubmitted] = useState(false)
 
-  const paymentSettings = getPaymentSettings()
+  const [paymentError, setPaymentError] = useState('')
+  const [paymentSettings, setPaymentSettings] = useState(undefined) // undefined while loading, null when unusable
+
+  // The numbers are needed only once the trial is over
+  const trialOver = Boolean(session) && !checkingAccess && !hasActiveAccess
+  useEffect(() => {
+    if (!trialOver) return
+    let current = true
+    fetchPaymentSettings().catch(() => null).then(found => {
+      if (current) setPaymentSettings(canBePaid(found) ? found : null)
+    })
+    return () => { current = false }
+  }, [trialOver])
 
   // Save Profile (Full Name & Phone Number) to public.profiles
   const handleSaveProfile = async ({ full_name, phone_number }) => {
@@ -268,8 +289,9 @@ export default function StudentAuthGate({ children }) {
   // Submit Payment Proof
   const handlePaymentSubmit = async (e) => {
     e.preventDefault()
-    if (!phone || !trxId || !session?.user) return
+    if (!phone || !trxId || !session?.user || !paymentSettings) return
     setSubmittingPayment(true)
+    setPaymentError('')
 
     try {
       const newPayment = {
@@ -278,15 +300,23 @@ export default function StudentAuthGate({ children }) {
         phone,
         trx_id: trxId,
         provider,
-        amount: 500,
+        amount: paymentSettings.fee,
         status: 'Pending',
         date: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
       }
 
-      await supabase.from('payments').insert([newPayment])
-      setPaymentSubmitted(true)
+      const { error } = await supabase.from('payments').insert([newPayment])
+      if (error) {
+        console.error('[Payment] Submit error:', error)
+        setPaymentError(error.code === '23505'
+          ? 'This transaction ID was already submitted. If you sent it yourself, wait for the check. If not, compare it with the message from JazzCash or EasyPaisa.'
+          : 'Your payment details were not sent. Check your internet and try again.')
+      } else {
+        setPaymentSubmitted(true)
+      }
     } catch (e) {
       console.error('[Payment] Submit error:', e)
+      setPaymentError('Your payment details were not sent. Check your internet and try again.')
     } finally {
       setSubmittingPayment(false)
     }
@@ -344,7 +374,6 @@ export default function StudentAuthGate({ children }) {
         phone={signupPhone} setPhone={setSignupPhone}
         onGoogle={handleGoogleSignIn}
         onSubmit={{ login: handleLogin, signup: handleSignUp, forgot: handleForgot }[authMode]}
-        fee={paymentSettings.feeAmount}
       />
     )
   }
@@ -355,6 +384,7 @@ export default function StudentAuthGate({ children }) {
         settings={paymentSettings}
         submitted={paymentSubmitted}
         submitting={submittingPayment}
+        errorMsg={paymentError}
         provider={provider} setProvider={setProvider}
         phone={phone} setPhone={setPhone}
         trxId={trxId} setTrxId={setTrxId}

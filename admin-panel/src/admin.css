@@ -143,9 +143,15 @@
 .key-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3); }
 .key-form .field { flex: 1 1 180px; max-width: 280px; }
 @media (min-width: 768px) {
-  .payment { grid-template-columns: minmax(0, 1fr) 260px; }
+  .payment { grid-template-columns: minmax(0, 1fr) auto; }
   .facts { grid-template-columns: 1.35fr 1fr; column-gap: var(--s4); }
 }
+
+.review { display: grid; gap: var(--s4); }
+.review .facts { grid-template-columns: 1fr; padding: var(--s3) var(--s4); border-radius: var(--r-control); background: var(--fill); }
+.review-sum { font-size: var(--text-xl); font-weight: 700; }
+.review-sum .soft { font-weight: 400; }
+.review-actions { display: grid; grid-template-columns: 1fr 1.5fr; gap: var(--s2); }
 
 /* ── Words ──────────────────────────────────────────────────────────────── */
 

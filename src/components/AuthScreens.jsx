@@ -50,9 +50,6 @@ const plainError = (message) => ({
   'Failed to fetch': 'No connection. Check your internet and try again.'
 }[message] || message)
 
-// "Rs. 500 / Month" -> "Rs 500 a month"
-export const perMonth = (fee) => fee.replace(/\s*\/\s*month/i, ' a month').replace('Rs. ', 'Rs\u00a0')
-
 function Field({ label, hint, id, ...input }) {
   return (
     <div className="field">
@@ -85,7 +82,7 @@ const COPY = {
 
 export function SignInScreen({
   mode, onModeChange, busy, errorMsg, successMsg, email, setEmail, password, setPassword,
-  fullName, setFullName, phone, setPhone, onGoogle, onSubmit, fee
+  fullName, setFullName, phone, setPhone, onGoogle, onSubmit
 }) {
   const copy = COPY[mode]
 
@@ -102,7 +99,7 @@ export function SignInScreen({
           <h2>{copy.title}</h2>
           {mode === 'forgot'
             ? <p className="soft">Type the email of your account. We send you a link.</p>
-            : <p className="soft">3 days free, no card needed. After that {perMonth(fee)}, paid with JazzCash or EasyPaisa. Nothing is charged automatically.</p>}
+            : <p className="soft">3 days free, no card needed. After that you pay by the month with JazzCash or EasyPaisa. Nothing is charged automatically.</p>}
 
           {errorMsg && <div className="notice notice-error" role="alert"><AlertCircle size={20} aria-hidden="true" /><span>{plainError(errorMsg)}</span></div>}
           {successMsg && <div className="notice notice-ok" role="status"><CheckCircle2 size={20} aria-hidden="true" /><span>{successMsg}</span></div>}
@@ -174,7 +171,7 @@ function AccountLine({ name, number, owner }) {
   )
 }
 
-export function PaymentScreen({ settings, submitted, submitting, provider, setProvider, phone, setPhone, trxId, setTrxId, onSubmit, onSignOut }) {
+export function PaymentScreen({ settings, submitted, submitting, errorMsg, provider, setProvider, phone, setPhone, trxId, setTrxId, onSubmit, onSignOut }) {
   return (
     <main className="pay">
       <div className="pay-head">
@@ -182,7 +179,7 @@ export function PaymentScreen({ settings, submitted, submitting, provider, setPr
         <button type="button" className="link-btn" onClick={onSignOut}>Sign out</button>
       </div>
       <h1>Your 3 free days are over</h1>
-      <p>Your books and saved words stay on the device where you added them. To keep reading, pay {perMonth(settings.feeAmount)}.</p>
+      <p>Your books and saved words stay on the device where you added them. {settings && !submitted && `To keep reading, pay Rs\u00a0${settings.fee.toLocaleString('en')} for 30 days.`}</p>
 
       {submitted ? (
         <div className="notice notice-ok" role="status">
@@ -192,6 +189,10 @@ export function PaymentScreen({ settings, submitted, submitting, provider, setPr
             <p>We check each payment by hand. Come back later and open Leselampe again: it unlocks once your payment is approved.</p>
           </div>
         </div>
+      ) : settings === undefined ? (
+        <p className="soft" role="status">Loading the payment details…</p>
+      ) : settings === null ? (
+        <p className="notice notice-warn" role="alert">Payment details are not available right now. Please contact us.</p>
       ) : (
         <ol className="pay-steps">
           <li>
@@ -214,6 +215,7 @@ export function PaymentScreen({ settings, submitted, submitting, provider, setPr
               </div>
               <Field id="pay-phone" label="Number you paid from" type="tel" required autoComplete="tel" placeholder="0300 1234567" value={phone} onChange={(e) => setPhone(e.target.value)} />
               <Field id="pay-trx" label="Transaction ID" hint="(in the message from JazzCash or EasyPaisa)" type="text" required autoComplete="off" value={trxId} onChange={(e) => setTrxId(e.target.value)} />
+              {errorMsg && <div className="notice notice-error" role="alert"><AlertCircle size={20} aria-hidden="true" /><span>{errorMsg}</span></div>}
               <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>{submitting ? 'Sending…' : 'Send payment details'}</button>
             </form>
           </li>

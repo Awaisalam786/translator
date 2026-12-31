@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "sync:styles": "cp src/styles/ui.css admin-panel/src/styles/ui.css && cp src/utils/contrast.js admin-panel/src/utils/contrast.js && cp src/components/Brand.jsx admin-panel/src/Brand.jsx"
+    "sync:styles": "cp src/styles/ui.css admin-panel/src/styles/ui.css && cp src/utils/contrast.js admin-panel/src/utils/contrast.js && cp src/components/Brand.jsx src/components/Modal.jsx admin-panel/src/"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^6.0.1",

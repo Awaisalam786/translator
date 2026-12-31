@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 
 import Brand from './Brand'
+import Modal from './Modal'
 import DictionaryEditor from './DictionaryEditor'
 import { Urdu } from './Urdu'
 import { contrast, readableOn } from './utils/contrast'
@@ -30,6 +31,9 @@ const SECTIONS = [
   { id: 'announcements', label: 'Announcements', icon: Megaphone }
 ]
 const ON_BAR = 4
+
+// The example number from the setup. The website hides the payment form while it is there.
+const isExampleNumber = (number) => String(number || '').replace(/\D/g, '') === '03001234567'
 
 const LANGS = { de: 'German', en: 'English', ur: 'Urdu' }
 const langName = (code) => LANGS[code] || code
@@ -77,7 +81,10 @@ export default function App() {
     subscriptionFee: 500
   })
 
-  const [approvingId, setApprovingId] = useState(null)
+  const [review, setReview] = useState(null)
+  const [keyError, setKeyError] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const [annBarError, setAnnBarError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
 
   const [keyType, setKeyType] = useState('1 Month')
@@ -136,12 +143,14 @@ export default function App() {
   const handleSaveAnnouncementBar = async (e) => {
     e.preventDefault()
     setAnnBarSaveMsg('Saving…')
+    setAnnBarError('')
     const res = await updateSupabaseAnnouncementBar(annBar)
     if (res.success) {
       setAnnBarSaveMsg('Announcement saved')
       setTimeout(() => setAnnBarSaveMsg(''), 4000)
     } else {
-      setAnnBarSaveMsg('Not saved. Check your internet and try again.')
+      setAnnBarSaveMsg('')
+      setAnnBarError(res.error || 'Check your internet and try again.')
     }
   }
 
@@ -175,23 +184,31 @@ export default function App() {
   }
 
   const handleGenerateKey = async () => {
+    setKeyError('')
     const newLic = await generateSupabaseLicense(keyType)
+    if (newLic.error) {
+      setKeyError(`The key was not created: ${newLic.error}`)
+      return
+    }
     setLicenses(prev => [newLic, ...prev])
     setCopiedKey(newLic.key)
     setTimeout(() => setCopiedKey(null), 3000)
   }
 
-  const handleApprovePayment = async (paymentId) => {
-    setApprovingId(paymentId) // a second tap must not issue a second key
-    await approveSupabasePayment(paymentId)
-    await fetchAllData()
-    setApprovingId(null)
+  // review = { payment, running, key, error }: the payment that is open in the dialog
+  const handleApprovePayment = async () => {
+    const { payment } = review
+    setReview({ payment, running: true })
+    const result = await approveSupabasePayment(payment.id)
+    setReview({ payment, key: result.key, error: result.success ? '' : result.error || 'The payment was not approved. Try again.' })
+    fetchAllData()
   }
 
   const handleSaveSettings = async (e) => {
     e.preventDefault()
-    const ok = await updateSupabaseSettings(settings)
-    setSaveStatus(ok ? 'Settings saved' : 'Not saved. Check your internet and try again.')
+    const error = await updateSupabaseSettings(settings)
+    setSaveError(error)
+    setSaveStatus(error ? '' : 'Settings saved')
     setTimeout(() => setSaveStatus(''), 3000)
   }
 
@@ -328,20 +345,11 @@ export default function App() {
               <li key={p.id} className="payment">
                 <div className="payment-main">
                   <p className="payment-sum"><strong>Rs {p.amount}</strong> by {p.provider} <Status value={p.status} /></p>
-                  <dl className="facts">
-                    <div><dt>Transaction ID</dt><dd>{p.trxId}</dd></div>
-                    <div><dt>Paid from</dt><dd>{p.phone}</dd></div>
-                    <div><dt>Learner</dt><dd>{emailOf(p.user_id) || 'Unknown'}</dd></div>
-                    <div><dt>Date</dt><dd>{p.date}</dd></div>
-                    {p.generatedKey && <div><dt>Key</dt><dd>{p.generatedKey}</dd></div>}
-                  </dl>
+                  <PaymentFacts payment={p} email={emailOf(p.user_id)} />
                 </div>
                 {p.status === 'Pending' && (
                   <div className="payment-act">
-                    <button type="button" className="btn btn-primary" disabled={approvingId !== null} onClick={() => handleApprovePayment(p.id)}>
-                      {approvingId === p.id ? 'Approving…' : `Approve Rs ${p.amount}`}
-                    </button>
-                    <p className="soft small">Check the transaction ID in {p.provider} first. Approving gives 30 days of reading.</p>
+                    <button type="button" className="btn btn-primary" onClick={() => setReview({ payment: p })}>Check and approve</button>
                   </div>
                 )}
               </li>
@@ -423,6 +431,7 @@ export default function App() {
                 </div>
                 <button type="button" className="btn btn-primary" onClick={handleGenerateKey}>Create key</button>
               </div>
+              {keyError && <p className="notice notice-error" role="alert">{keyError}</p>}
             </section>
 
             <ul className="list">
@@ -445,6 +454,9 @@ export default function App() {
 
         {activeTab === 'settings' && (
           <form className="panel form" onSubmit={handleSaveSettings}>
+            {(isExampleNumber(settings.jazzCashNumber) || isExampleNumber(settings.easyPaisaNumber)) && (
+              <p className="notice notice-warn">0300-1234567 is only an example. Learners cannot pay until both numbers are your own.</p>
+            )}
             <div className="two">
               <TextField id="jc-number" label="JazzCash number" value={settings.jazzCashNumber} onChange={(v) => setSettings({ ...settings, jazzCashNumber: v })} />
               <TextField id="jc-title" label="JazzCash account name" value={settings.jazzCashTitle} onChange={(v) => setSettings({ ...settings, jazzCashTitle: v })} />
@@ -454,7 +466,7 @@ export default function App() {
             </div>
             <div className="save-row">
               <button type="submit" className="btn btn-primary">Save settings</button>
-              <SaveMessage text={saveStatus} />
+              <SaveMessage text={saveStatus} error={saveError} />
             </div>
           </form>
         )}
@@ -511,7 +523,7 @@ export default function App() {
 
               <div className="save-row">
                 <button type="submit" className="btn btn-primary">Save announcement</button>
-                <SaveMessage text={annBarSaveMsg} />
+                <SaveMessage text={annBarSaveMsg} error={annBarError} />
               </div>
             </form>
 
@@ -539,6 +551,15 @@ export default function App() {
           </>
         )}
       </main>
+
+      {review && (
+        <ReviewDialog
+          review={review} email={emailOf(review.payment.user_id)}
+          onApprove={handleApprovePayment}
+          onCopy={handleCopyKey} copied={copiedKey === review.key}
+          onClose={() => setReview(null)}
+        />
+      )}
     </div>
   )
 }
@@ -568,8 +589,52 @@ function Status({ value }) {
   return <span className={`status status-${tone}`}>{text}</span>
 }
 
-function SaveMessage({ text }) {
-  return <p role="status" className={text.startsWith('Not saved') ? 'save-error' : 'save-ok'}>{text}</p>
+function SaveMessage({ text, error }) {
+  if (error) return <p role="alert" className="save-error">Not saved: {error.replace(/^Not saved\. /, '')}</p>
+  return <p role="status" className="save-ok">{text}</p>
+}
+
+function PaymentFacts({ payment, email }) {
+  return (
+    <dl className="facts">
+      <div><dt>Transaction ID</dt><dd>{payment.trxId}</dd></div>
+      <div><dt>Paid from</dt><dd>{payment.phone}</dd></div>
+      <div><dt>Learner</dt><dd>{email || 'Unknown'}</dd></div>
+      <div><dt>Date</dt><dd>{payment.date}</dd></div>
+      {payment.generatedKey && <div><dt>Key</dt><dd>{payment.generatedKey}</dd></div>}
+    </dl>
+  )
+}
+
+function ReviewDialog({ review, email, onApprove, onCopy, copied, onClose }) {
+  const { payment, running, key, error } = review
+  return (
+    <Modal title={key ? 'Payment approved' : 'Check this payment'} onClose={onClose}>
+      <div className="review">
+        {key ? (
+          <>
+            <p className="notice notice-ok" role="status">{email || 'The learner'} can read for 30 more days.</p>
+            <p>The key is <strong className="key-code">{key}</strong>. It is already linked to the account, so you do not have to send it.</p>
+            <div className="review-actions">
+              <button type="button" className="btn" onClick={() => onCopy(key)}>{copied ? 'Copied' : 'Copy key'}</button>
+              <button type="button" className="btn btn-primary" onClick={onClose}>Done</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p>Look for this payment in {payment.provider}. Approve it only when all of this is right.</p>
+            <p className="review-sum">Rs {payment.amount} <span className="soft">by {payment.provider}</span></p>
+            <PaymentFacts payment={payment} email={email} />
+            {error && <p className="notice notice-error" role="alert">Not approved: {error}</p>}
+            <div className="review-actions">
+              <button type="button" className="btn" onClick={onClose}>Not now</button>
+              <button type="button" className="btn btn-primary" disabled={running} onClick={onApprove}>{running ? 'Approving…' : `Approve Rs ${payment.amount}`}</button>
+            </div>
+          </>
+        )}
+      </div>
+    </Modal>
+  )
 }
 
 function TextField({ id, label, hint, onChange, ...input }) {

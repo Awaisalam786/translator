@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import * as pdfjsLib from 'pdfjs-dist'
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { ZoomIn, ZoomOut, Loader2, MoveHorizontal, Scan } from 'lucide-react'
+import { ZoomIn, ZoomOut, Loader2, MoveHorizontal, Scan, X } from 'lucide-react'
 import { logMobileDebug } from './DebugOverlay'
 import { recognizePageWithCache, recognizeTapCrop, getTapWorker } from '../services/ocrService'
 import { buildTokens, addSentences, findTokenAt } from '../services/wordTokens'
@@ -44,6 +44,7 @@ export default function VisualPdfReader({
   const [pageLoading, setPageLoading] = useState(false)
   const [textItems, setTextItems] = useState([])
   const [isOcrScanning, setIsOcrScanning] = useState(false)
+  const [noWordsFound, setNoWordsFound] = useState(false)
   const [tapScanningPos, setTapScanningPos] = useState(null)
   const [selectedWordToken, setSelectedWordToken] = useState(null)
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 })
@@ -179,6 +180,7 @@ export default function VisualPdfReader({
     let cancelled = false
     setPageLoading(true)
     setIsOcrScanning(false)
+    setNoWordsFound(false)
     ocrCanvasRef.current = null
 
     async function render() {
@@ -289,6 +291,8 @@ export default function VisualPdfReader({
               if (ocrTokens && ocrTokens.length > 0) {
                 logMobileDebug(`[VisualPdfReader] ✅ OCR complete! Added ${ocrTokens.length} interactive words to Page ${currentPage}`)
                 setTextItems(addSentences(ocrTokens, sourceLang))
+              } else if (tokens.length === 0) {
+                setNoWordsFound(true)
               }
             })
             .catch(err => {
@@ -458,6 +462,15 @@ export default function VisualPdfReader({
           <Loader2 size={16} className="spin" aria-hidden="true" />
           Preparing text…
         </p>
+      )}
+
+      {noWordsFound && (
+        <div className="pdf-note" role="status">
+          <p>No words found on this page. Try a sharper or larger photo.</p>
+          <button type="button" className="icon-btn" onClick={() => setNoWordsFound(false)} aria-label="Close message">
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
       )}
 
       <div ref={wrapperRef} className="pdf-scroll">
