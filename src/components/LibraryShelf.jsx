@@ -6,6 +6,7 @@ import ProfileModal from './ProfileModal'
 import StorageModal from './StorageModal'
 import Brand from './Brand'
 import { AccessContext } from './StudentAuthGate'
+import { useBackToClose } from '../utils/backToClose'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://ppyaxlytlrjtqdpbtjnk.supabase.co'
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_xfT7EODlWKoMGeJTt7GMHA_qNvN3el-'
@@ -45,6 +46,8 @@ export default function LibraryShelf({ onSelectBook, onOpenDeck, onOpenAdminPane
   const [showStorageModal, setShowStorageModal] = useState(false)
   const [localProfile, setLocalProfile] = useState(userProfile)
   const { trialDaysLeft, isPremium } = useContext(AccessContext)
+  useBackToClose(showProfileModal, () => setShowProfileModal(false))
+  useBackToClose(showStorageModal, () => setShowStorageModal(false))
 
   // Sync userProfile prop updates to localProfile
   useEffect(() => {
@@ -370,6 +373,7 @@ function Cover({ book }) {
 function AccountMenu({ profile, onProfile, onTheme, onStorage, onSignOut }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
+  useBackToClose(open, () => setOpen(false))
 
   useEffect(() => {
     if (!open) return

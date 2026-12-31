@@ -3,6 +3,7 @@ import { ArrowLeft, Bookmark, ChevronLeft, ChevronRight, Loader2, Palette } from
 import { getLargeData, saveBooksMetadata, getBooksMetadata } from '../services/storageService'
 import TranslationSlip from './TranslationSlip'
 import VisualPdfReader from './VisualPdfReader'
+import { useBackToClose } from '../utils/backToClose'
 import { splitWords, joinBrokenWords, sentenceFinder } from '../services/wordTokens'
 
 export default function ReaderView({
@@ -95,6 +96,41 @@ export default function ReaderView({
     if (!pickedWordRef.current && window.getSelection()?.isCollapsed !== false) clearSelection()
   }
 
+  useBackToClose(selectedWord !== null, clearSelection)
+
+  // A quick sideways swipe turns the page. Not on a zoomed page, where the finger moves the
+  // page itself, and not from the edge of the screen, where phones use the swipe for "back".
+  const swipeRef = useRef(null)
+  const handleTouchStart = (e) => {
+    const { clientX: x, clientY: y } = e.touches[0]
+    const scroller = e.currentTarget.querySelector('.pdf-scroll')
+    const movesSideways = scroller && scroller.scrollWidth > scroller.clientWidth + 2
+    const browserZoom = window.visualViewport?.scale > 1.01 // possible on a text page
+    const fromEdge = x < 28 || x > window.innerWidth - 28
+    swipeRef.current = e.touches.length > 1 || movesSideways || browserZoom || fromEdge ? null : { x, y, time: Date.now() }
+  }
+  const handleTouchEnd = (e) => {
+    const start = swipeRef.current
+    swipeRef.current = null
+    if (!start || Date.now() - start.time > 600) return
+    const dx = e.changedTouches[0].clientX - start.x
+    const dy = e.changedTouches[0].clientY - start.y
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return
+    const target = currentPage + (dx < 0 ? 1 : -1)
+    if (target >= 1 && target <= book.totalPages) handlePageChange(target)
+  }
+
+  // The same for a text page, but one that was zoomed with two fingers can move sideways
+  const mainRef = useRef(null)
+  useEffect(() => {
+    const view = window.visualViewport
+    if (!view || book.type === 'pdf') return
+    const update = () => { mainRef.current.style.touchAction = view.scale > 1.01 ? 'manipulation' : 'pan-y pinch-zoom' }
+    update()
+    view.addEventListener('resize', update)
+    return () => view.removeEventListener('resize', update)
+  }, [book.type])
+
   const isPdf = book.type === 'pdf'
 
   return (
@@ -122,9 +158,13 @@ export default function ReaderView({
       </header>
 
       <main
+        ref={mainRef}
         className={`reader-main ${isPdf ? 'reader-main-pdf' : ''}`}
         onPointerDownCapture={() => { pickedWordRef.current = false }}
         onClick={handlePageClick}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={() => { swipeRef.current = null }}
       >
         {loading ? (
           <div className="centered" role="status">
@@ -146,6 +186,7 @@ export default function ReaderView({
                 sourceLang={book.sourceLang || 'de'}
                 currentPage={currentPage}
                 onSelectWord={handleWordTap}
+                onPinch={clearSelection}
                 toolSlot={toolSlot}
               />
             )}

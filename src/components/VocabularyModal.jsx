@@ -96,6 +96,9 @@ export default function VocabularyModal({
     ? <span className="book-text" lang={item.sourceLang || 'de'}>{item.word}</span>
     : <Meaning text={getDisplayTranslation(item)} />
 
+  // Long words and long meanings get smaller letters, so the card still fits on a phone
+  const isLong = (item, isWord) => isWord ? item.word.length > 16 : getDisplayTranslation(item).length > 48
+
   const listen = (item, label = false) => (
     <button type="button" className={label ? 'btn btn-small' : 'icon-btn'} onClick={() => speakWord(item.word, item.sourceLang || 'de')} aria-label={`Listen to ${item.word}`} title="Listen">
       <Volume2 size={20} aria-hidden="true" />
@@ -132,7 +135,7 @@ export default function VocabularyModal({
 
           {activeTab === 'list' && (
             <>
-              <input type="search" className="input" aria-label="Search your words" placeholder={`Search ${savedWords.length} ${savedWords.length === 1 ? 'word' : 'words'}`} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              <input type="search" enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="input" aria-label="Search your words" placeholder={`Search ${savedWords.length} ${savedWords.length === 1 ? 'word' : 'words'}`} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
               {filteredWords.length === 0 && <p className="soft">No saved word matches “{searchTerm}”.</p>}
               <ul className="rows">
                 {filteredWords.map((item) => (
@@ -156,9 +159,9 @@ export default function VocabularyModal({
             <div className="practice">
               <p className="soft">Card {cardIndex + 1} of {savedWords.length}</p>
               <button type="button" className="flashcard" onClick={() => setIsFlipped(!isFlipped)}>
-                <span className="flashcard-front">{side(currentCard, wordFirst)}</span>
+                <span className={`flashcard-front ${isLong(currentCard, wordFirst) ? 'is-long' : ''}`}>{side(currentCard, wordFirst)}</span>
                 {isFlipped ? (
-                  <span className="flashcard-back" aria-live="polite">
+                  <span className={`flashcard-back ${isLong(currentCard, !wordFirst) ? 'is-long' : ''}`} aria-live="polite">
                     {side(currentCard, !wordFirst)}
                     {currentCard.synonyms?.length > 0 && <span className="soft small">Similar: <span className="book-text">{currentCard.synonyms.join(', ')}</span></span>}
                   </span>
@@ -177,10 +180,10 @@ export default function VocabularyModal({
           {activeTab === 'quiz' && currentQuizItem && (
             <form className="practice" onSubmit={handleCheckAnswer}>
               <p className="soft">Question {quizIndex + 1} of {savedWords.length}, {score} correct so far</p>
-              <p className="quiz-word">{side(currentQuizItem, wordFirst)}</p>
+              <p className={`quiz-word ${isLong(currentQuizItem, wordFirst) ? 'is-long' : ''}`}>{side(currentQuizItem, wordFirst)}</p>
               <div className="field">
                 <label htmlFor="quiz-answer">{wordFirst ? 'What does it mean?' : 'What is the word in the book?'}</label>
-                <input id="quiz-answer" className="input" type="text" dir="auto" autoComplete="off" autoCapitalize="off" value={userAnswer} onChange={(e) => setUserAnswer(e.target.value)} disabled={isAnswered} />
+                <input id="quiz-answer" className="input" type="text" dir="auto" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go" value={userAnswer} onChange={(e) => setUserAnswer(e.target.value)} disabled={isAnswered} />
               </div>
 
               {!isAnswered ? (
