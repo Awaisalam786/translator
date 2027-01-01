@@ -876,3 +876,12 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 .add-first .btn:not(.btn-primary) { background: #fff; }
 .add-first hr, .add-first .divider { border-color: #F0DE9A; }
 .settings-credit { padding: var(--s3) 0 0; }
+
+/* Highlighter-pen stroke behind the days left */
+.trial-line strong {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: linear-gradient(transparent 40%, rgba(245, 197, 66, .6) 40%, rgba(245, 197, 66, .6) 92%, transparent 92%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
