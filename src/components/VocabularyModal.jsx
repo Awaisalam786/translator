@@ -2,7 +2,9 @@ import React, { useState } from 'react'
 import { Bookmark, CheckCircle2, ChevronLeft, ChevronRight, RotateCcw, Search, Trash2, Volume2, XCircle } from 'lucide-react'
 import Modal from './Modal'
 import Meaning from './Meaning'
+import McqQuiz from './McqQuiz'
 import { speakWord } from '../services/translationService'
+import { logQuizAnswer } from '../utils/quizLog'
 
 // A dialog over the reader, or a full page ('words' or 'cards') from the menu
 export default function VocabularyModal({
@@ -10,9 +12,11 @@ export default function VocabularyModal({
   onTabChange,
   savedWords = [],
   onClose,
-  onRemoveWord
+  onRemoveWord,
+  quizRequest
 }) {
-  const [tab, setTab] = useState('list') // 'list', 'flashcards', 'quiz'
+  const [tab, setTab] = useState(quizRequest ? 'quiz' : 'list') // 'list', 'flashcards', 'quiz'
+  const [quizMode, setQuizMode] = useState(quizRequest?.mode || 'mcq') // 'mcq' or 'type'
   const activeTab = !asPage ? tab : asPage === 'words' ? 'list' : tab === 'quiz' ? 'quiz' : 'flashcards'
   const setActiveTab = (next) => {
     setTab(next)
@@ -75,6 +79,7 @@ export default function VocabularyModal({
     const match = answer !== '' && [expected, ...expected.split(/[,;،؛/]/)].some(meaning => tidy(meaning.trim()) === answer)
 
     setIsCorrect(match)
+    logQuizAnswer(currentQuizItem.word, match, 'type')
     if (match) {
       setScore(prev => prev + 1)
     }
@@ -133,7 +138,7 @@ export default function VocabularyModal({
             <button type="button" aria-pressed={activeTab === 'quiz'} onClick={() => setActiveTab('quiz')}>Quiz</button>
           </div>
 
-          {activeTab !== 'list' && (
+          {(activeTab === 'flashcards' || (activeTab === 'quiz' && quizMode === 'type')) && (
             <div className="deck-direction">
               <label htmlFor="deck-direction">Show first</label>
               <select id="deck-direction" className="input" value={direction} onChange={(e) => setDirection(e.target.value)}>
@@ -194,7 +199,18 @@ export default function VocabularyModal({
             </div>
           )}
 
-          {activeTab === 'quiz' && currentQuizItem && (
+          {activeTab === 'quiz' && (
+            <div className="segments" role="group" aria-label="Quiz type">
+              <button type="button" aria-pressed={quizMode === 'mcq'} onClick={() => setQuizMode('mcq')}>Multiple choice</button>
+              <button type="button" aria-pressed={quizMode === 'type'} onClick={() => setQuizMode('type')}>Type the answer</button>
+            </div>
+          )}
+
+          {activeTab === 'quiz' && quizMode === 'mcq' && (
+            <McqQuiz savedWords={savedWords} startWords={quizRequest?.words} onTyping={() => setQuizMode('type')} />
+          )}
+
+          {activeTab === 'quiz' && quizMode === 'type' && currentQuizItem && (
             <form className="practice" onSubmit={handleCheckAnswer}>
               <p className="soft">Question {quizIndex + 1} of {savedWords.length}, {score} correct so far</p>
               <p className={`quiz-word ${isLong(currentQuizItem, wordFirst) ? 'is-long' : ''}`}>{side(currentQuizItem, wordFirst)}</p>

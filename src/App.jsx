@@ -32,6 +32,8 @@ const DECK_STORAGE_KEY = 'leselampe_deck'
 export default function App() {
   const [activeBook, setActiveBook] = useState(null)
   const [showDeckModal, setShowDeckModal] = useState(false)
+  // Set by "Practise these" on the Statistics screen: which words to quiz, and how
+  const [quizRequest, setQuizRequest] = useState(null)
 
   // home, library, words, cards, stats or settings. Back returns to home.
   const [page, setPage] = useState('home')
@@ -81,7 +83,15 @@ export default function App() {
       if (book) return setActiveBook(book)
       next = 'library'
     }
+    setQuizRequest(null)
     setPage(next)
+    window.scrollTo(0, 0)
+  }
+
+  // Multiple choice needs at least 4 saved words; with fewer, the typing quiz is used
+  const practise = (words) => {
+    setQuizRequest({ words, mode: savedWords.length >= 4 ? 'mcq' : 'type' })
+    setPage('cards')
     window.scrollTo(0, 0)
   }
 
@@ -135,6 +145,7 @@ export default function App() {
                 onGo={goTo}
                 onSelectBook={(book) => setActiveBook(book)}
                 savedWords={savedWords}
+                onPractise={practise}
               />
               {(page === 'words' || page === 'cards') && (
                 <VocabularyModal
@@ -143,6 +154,7 @@ export default function App() {
                   savedWords={savedWords}
                   onClose={() => goTo('library')}
                   onRemoveWord={handleRemoveWord}
+                  quizRequest={quizRequest}
                 />
               )}
             </div>
