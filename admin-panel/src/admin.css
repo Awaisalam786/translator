@@ -18,6 +18,8 @@
   --ok-fill: #f1f3f4;
   --warn-fill: #f1f3f4;
   --warn: #202124;
+  --ok: #202124;
+  --brand-text: #b0151f; /* red text on white, 7:1 (color-fix dropped it from ui.css) */
   --hero: #ffffff;
   --desk: #ffffff;
   --flag: linear-gradient(90deg, #202124 0 33.33%, #dd2635 33.33% 66.66%, #f5c542 66.66% 100%);
