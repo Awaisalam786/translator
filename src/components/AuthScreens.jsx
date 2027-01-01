@@ -93,9 +93,7 @@ export function SignInScreen({
       <header className="auth-hero">
         <Brand />
         <div className="auth-intro">
-          <p className="eyebrow">Learn German from the books you already have</p>
-          <h1>Read German PDFs. Tap any word. Keep what you learn.</h1>
-          <p className="soft">Upload a German PDF, tap a word to see it in English or Urdu, then save it to your notebook.</p>
+          <h1 className="sr-only">Leselampe: read German PDFs and tap any word</h1>
         </div>
         <LiveExample />
         <ul className="auth-features">
