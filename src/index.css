@@ -790,6 +790,50 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 .practice-row > :first-child, .practice-row > :last-child { flex: 1 1 5rem; }
 .practice-row .btn { min-height: 48px; padding-inline: 10px; }
 
+/* ── Multiple choice quiz ───────────────────────────────────────────────── */
+.mcq { gap: var(--s4); }
+.mcq-title { font-size: var(--text-xl); }
+.mcq-empty { justify-items: start; }
+.mcq-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+.mcq-prompt { margin-bottom: var(--s1); }
+.mcq-option {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--s2) var(--s4) var(--s2) var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--page);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.4;
+  text-align: start;
+  transition: background 0.15s, border-color 0.15s;
+}
+.mcq-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--neutral); color: var(--ink); font-size: 1rem; font-weight: var(--fw-semibold); }
+.mcq-text { flex: 1; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.mcq-option[aria-disabled="true"] { cursor: default; }
+.mcq-option.is-right { border-color: var(--ink); background: var(--gold); color: var(--on-gold); box-shadow: inset 0 0 0 1px var(--on-gold); font-weight: var(--fw-semibold); }
+.mcq-option.is-right .mcq-mark { background: transparent; color: var(--on-gold); }
+.mcq-option.is-wrong { border: 2px solid var(--brand-text); color: var(--brand-text); }
+.mcq-option.is-wrong .mcq-mark { background: transparent; color: var(--brand-text); }
+.mcq-option.is-idle { border-color: var(--line); color: var(--ink-soft); }
+@media (hover: hover) { .mcq-option:not([aria-disabled="true"]):hover { background: var(--fill); } }
+.mcq-feedback { margin: 0; }
+.mcq-feedback.is-wrong { color: var(--brand-text); }
+.mcq-result { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.mcq-result .stat { padding: var(--s3) var(--s2); text-align: center; }
+.mcq-result .stat strong { font-size: var(--text-xl); }
+.mcq .word-cards > li { align-items: center; }
+.card > .stats { margin-top: var(--s3); }
+.week-empty { display: grid; justify-items: start; gap: var(--s3); }
+.week-sub { margin: var(--s4) 0 var(--s2); font-size: var(--text-l); }
+.hard-count { flex: none; align-self: center; padding: var(--s1) var(--s2); border-radius: 999px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: var(--text-s); font-weight: var(--fw-semibold); white-space: nowrap; }
+#quiz-week-title ~ .word-cards { margin-bottom: var(--s4); }
+@media (prefers-reduced-motion: reduce) { .mcq-option { transition: none; } }
+
 .storage, .storage section { display: grid; gap: var(--s3); }
 .storage { gap: var(--s5); }
 .storage, .storage section { grid-template-columns: minmax(0, 1fr); }

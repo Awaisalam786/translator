@@ -1,5 +1,8 @@
 import React from 'react'
-import { BookOpen, CheckCircle2, Languages, Library } from 'lucide-react'
+import { BookOpen, CheckCircle2, Languages, Library, ListChecks, Percent, Star } from 'lucide-react'
+import Meaning from './Meaning'
+import { meaningOf } from '../utils/mcq'
+import { readQuizLog, weekSummary } from '../utils/quizLog'
 import Cover from './BookCover'
 import { isFinished, openedBooks, pageOf, percentOf } from '../utils/bookProgress'
 
@@ -31,10 +34,11 @@ function lastSevenDays(savedWords) {
   })
 }
 
-export default function StatsView({ books, savedWords }) {
+export default function StatsView({ books, savedWords, onPractise }) {
   const counts = bookCounts(books)
   const days = lastSevenDays(savedWords)
   const max = Math.max(1, ...days.map(d => d.count))
+  const quiz = weekSummary(readQuizLog(), savedWords)
 
   return (
     <>
@@ -61,6 +65,44 @@ export default function StatsView({ books, savedWords }) {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="card" aria-labelledby="quiz-week-title">
+        <h2 id="quiz-week-title">This week</h2>
+        {quiz.answered === 0 ? (
+          <div className="week-empty">
+            <p className="soft">Take a quiz to see your week.</p>
+            <button type="button" className="btn btn-primary" onClick={() => onPractise?.([])}>Go to the quiz</button>
+          </div>
+        ) : (
+          <>
+            <p className="soft small">The last 7 days on this device, 10 points for each correct answer.</p>
+            <div className="stats stats-home">
+              <StatTile icon={ListChecks} value={quiz.answered} label="Quizzes answered" />
+              <StatTile icon={Percent} value={`${quiz.percent}%`} label="Success rate" />
+              <StatTile icon={Star} gold value={quiz.points} label="Points" />
+            </div>
+            <h3 id="hard-title" className="week-sub">Hard words this week</h3>
+            {quiz.hard.length === 0 ? (
+              <p className="soft">No wrong answers this week, or those words are no longer saved.</p>
+            ) : (
+              <>
+                <ul className="rows word-cards" aria-labelledby="hard-title">
+                  {quiz.hard.map(({ item, wrong }) => (
+                    <li key={item.word}>
+                      <div className="rows-text">
+                        <span className="deck-word book-text" lang={item.sourceLang || 'de'}>{item.word}</span>
+                        <Meaning text={meaningOf(item)} />
+                      </div>
+                      <span className="hard-count">{wrong} wrong</span>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" className="btn btn-primary btn-block" onClick={() => onPractise?.(quiz.hard.map(h => h.item.word))}>Practise these</button>
+              </>
+            )}
+          </>
+        )}
       </section>
 
       {books.length > 0 && (

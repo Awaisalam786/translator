@@ -39,7 +39,7 @@ const loadUploader = () => import('../readingTools')
 
 // Home, Library, Statistics and Settings. It stays mounted while another page is shown,
 // so an upload that is running keeps its progress on screen.
-export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSignOut, userProfile, onSaveProfile, onSaveName, savedWords = [] }) {
+export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSignOut, userProfile, onSaveProfile, onSaveName, savedWords = [], onPractise }) {
   const [books, setBooks] = useState([])
   const [storageInfo, setStorageInfo] = useState(null)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -411,7 +411,7 @@ export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSign
           </section>
         )}
 
-        {page === 'stats' && <StatsView books={books} savedWords={savedWords} />}
+        {page === 'stats' && <StatsView books={books} savedWords={savedWords} onPractise={onPractise} />}
 
         {page === 'settings' && (
           <div className="settings">
