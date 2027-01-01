@@ -26,42 +26,30 @@
 
 /* ── Tokens ─────────────────────────────────────────────────────────────── */
 
-/* One light palette for the whole site. Theme switching was removed: the
-   app is white with black text, a red accent and gold for progress.
-   Brand: white #FFFFFF, black #202124, red #DD2635, gold #F5C542.
-   Text colours are checked against white for WCAG AA (4.5:1). */
+/* One light palette for the whole site: the German flag on white.
+   Black #202124: headings and text.
+   Red #DD2635: primary actions, the active nav item and errors.
+   Gold #F5C542: progress, achievements, highlights and the flag accents,
+   always as a fill with ink on it. Never as text.
+   --flag is the three-part stripe: used once or twice on a screen, no more.
+   Everything else is white or light grey. Text colours pass WCAG AA (4.5:1) on white. */
 :root {
   color-scheme: light;
   --page: #ffffff;          /* main background, cards and sheets */
-  --desk: #ffffff;          /* behind everything (white, as the brief asks) */
+  --desk: #ffffff;          /* behind everything */
   --fill: #f7f7f8;          /* quiet areas inside a page */
-  --line: #e3e5e8;          /* hairline dividers (decorative only) */
+  --neutral: #f1f3f4;       /* icon chips and covers without a picture */
+  --line: #e3e5e8;          /* hairline dividers and card borders */
   --line-strong: #80868b;   /* edges of inputs and buttons, 3.7:1 on white */
   --ink: #202124;           /* headings and body text, 16:1 */
   --ink-soft: #5f6368;      /* secondary text, 6:1 */
-  --brand: #dd2635;         /* primary buttons and important actions */
-  --on-brand: #ffffff;      /* text on red, 4.8:1 */
-  --brand-text: #b0151f;    /* red text and links, 7:1 on white */
-  --brand-press: #b0151f;   /* darker red for hover and the button's lower edge */
-  --progress: #f5c542;      /* gold for progress and achievements (fills only) */
-  --gold: #f5c542;
-  --gold-ink: #8a6100;      /* gold-coloured text, 5.5:1 on white */
-  --lamp: #f5c542;          /* the looked-up word */
-  --on-lamp: #202124;       /* black on gold, 9.9:1 */
-  --red-tint: #fdeced;
-  --gold-tint: #fef6dc;
-  --danger: #b0151f;
-  --danger-fill: #fdeced;
-  --ok: #202124;
-  --ok-fill: #fef6dc;
-  --warn: #8a6100;
-  --warn-fill: #fcedb8;
-  --focus: #dd2635;
+  --brand: #dd2635;         /* primary actions, active nav, errors: 4.8:1 on white */
+  --on-brand: #ffffff;
+  --brand-press: #b0151f;   /* hover on a red button */
+  --gold: #f5c542;          /* progress, achievements, highlights */
+  --flag: linear-gradient(90deg, var(--ink) 0 33.34%, var(--brand) 33.34% 66.67%, var(--gold) 66.67% 100%);
+  --focus: #202124;
   --scrim: rgba(32, 33, 36, 0.4);
-  /* Hero panel on the sign-in screen: a light gold tint, never dark */
-  --hero: #fef6dc;
-  --hero-ink: #202124;
-  --hero-soft: #5f6368;
   --shadow: 0 1px 2px rgba(32, 33, 36, 0.06), 0 8px 24px rgba(32, 33, 36, 0.1);
   --shadow-card: 0 0 0 1px var(--line), 0 1px 2px rgba(32, 33, 36, 0.05), 0 6px 18px rgba(32, 33, 36, 0.06);
   --shadow-press: 0 2px 8px rgba(221, 38, 53, 0.25);
@@ -159,7 +147,7 @@ h1, h2, h3 { line-height: var(--lh-tight); font-weight: var(--fw-semibold); lett
 h1 { font-size: var(--text-3xl); font-weight: var(--fw-bold); letter-spacing: var(--track-display); }
 h2 { font-size: var(--text-xl); }
 h3 { font-size: var(--text-l); }
-a { color: var(--brand-text); text-underline-offset: 3px; }
+a { color: var(--ink); text-underline-offset: 3px; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a, label, select { touch-action: manipulation; }
@@ -184,7 +172,7 @@ button:disabled { cursor: not-allowed; }
 }
 
 /* The book's own language */
-.book-text { font-family: var(--serif); font-weight: 500; }
+.book-text { font-family: var(--serif); font-weight: 500; font-synthesis: none; } /* only 500 is loaded: no fake bold */
 
 /* Urdu always carries lang="ur" dir="rtl" as well */
 .urdu {
@@ -208,9 +196,10 @@ button:disabled { cursor: not-allowed; }
   letter-spacing: -0.01em;
 }
 .brand svg { width: 30px; height: 30px; flex: none; }
-.brand .shade { fill: var(--brand-text); }
-.brand .stem { stroke: var(--brand-text); }
-.brand .light { fill: var(--lamp); }
+/* The lamp in the flag's colours: black shade, red stand, gold bulb */
+.brand .shade { fill: var(--ink); }
+.brand .stem { fill: var(--brand); }
+.brand circle.stem { fill: var(--gold); }
 
 /* ── Buttons ────────────────────────────────────────────────────────────── */
 
@@ -242,8 +231,9 @@ button:disabled { cursor: not-allowed; }
   transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, background-color 0.12s;
 }
 .btn-primary:active:not(:disabled) { transform: scale(0.97); }
-.btn-primary:disabled { box-shadow: none; }
-.btn-danger { color: var(--danger); }
+/* Off: grey, not a faded red */
+.btn-primary:disabled { border-color: var(--line); background: var(--neutral); color: var(--ink-soft); box-shadow: none; opacity: 1; }
+.btn-danger { color: var(--brand); }
 .btn-small { min-height: var(--tap); padding: var(--s2) 14px; }
 .btn-block { width: 100%; }
 
@@ -261,7 +251,7 @@ button:disabled { cursor: not-allowed; }
   color: var(--ink);
 }
 .icon-btn:disabled { opacity: 0.35; }
-.icon-btn.is-danger { color: var(--danger); }
+.icon-btn.is-danger { color: var(--ink-soft); }
 
 .link-btn {
   display: inline-flex;
@@ -271,7 +261,7 @@ button:disabled { cursor: not-allowed; }
   padding: 0;
   border: 0;
   background: none;
-  color: var(--brand-text);
+  color: var(--ink);
   font-weight: var(--fw-semibold);
   text-align: left;
   text-decoration: underline;
@@ -281,6 +271,7 @@ button:disabled { cursor: not-allowed; }
 /* Only for a mouse: on a touch screen the colour would stay after the tap */
 @media (hover: hover) {
   .btn:hover:not(:disabled), .icon-btn:hover:not(:disabled) { background: var(--fill); }
+  .icon-btn.is-danger:hover:not(:disabled) { color: var(--brand); }
   .btn-primary:hover:not(:disabled) { background: var(--brand-press); border-color: var(--brand-press); }
 }
 
@@ -308,7 +299,7 @@ button:disabled { cursor: not-allowed; }
 .segments [aria-pressed="true"], .segments [aria-selected="true"] {
   background: var(--page);
   color: var(--ink);
-  box-shadow: 0 0 0 1px var(--line-strong);
+  box-shadow: inset 0 -3px 0 var(--gold), 0 0 0 1px var(--line-strong); /* the active tab's gold underline */
 }
 .segments button:disabled { opacity: 0.5; }
 
@@ -350,12 +341,12 @@ textarea.input { resize: vertical; line-height: 1.5; }
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--brand-text);
+  color: var(--ink);
   font-weight: var(--fw-semibold);
 }
 
 .check { display: inline-flex; align-items: center; gap: 10px; min-height: var(--tap); cursor: pointer; }
-.check input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); }
+.check input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); }
 
 /* ── Messages ───────────────────────────────────────────────────────────── */
 
@@ -365,16 +356,16 @@ textarea.input { resize: vertical; line-height: 1.5; }
   gap: 10px;
   padding: var(--s3) var(--s4);
   border-radius: var(--r-control);
-  background: var(--fill);
+  border: 1px solid var(--line);
+  background: var(--page);
 }
 .notice svg { flex: none; margin-top: 2px; }
 .notice > div, .notice > span { min-width: 0; overflow-wrap: anywhere; }
-.notice-error { background: var(--danger-fill); color: var(--danger); }
-.notice-ok { background: var(--ok-fill); color: var(--ok); }
-.notice-warn { background: var(--warn-fill); color: var(--warn); }
+.notice-error { border-color: var(--brand); color: var(--brand); }
+.notice-warn { border-color: var(--line-strong); }
 
 .progress { height: 8px; border-radius: 4px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
-.progress > i { display: block; height: 100%; background: var(--progress); border-radius: inherit; transition: width 0.2s; }
+.progress > i { display: block; height: 100%; background: var(--gold); border-radius: inherit; transition: width 0.2s; }
 
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
