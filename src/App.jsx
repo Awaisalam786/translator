@@ -16,6 +16,7 @@ import StudentAuthGate from './components/StudentAuthGate'
 import LibraryShelf from './components/LibraryShelf'
 import VocabularyModal from './components/VocabularyModal'
 import { Sidebar, TopBar, BottomNav } from './components/AppNav'
+import { applyTheme, readTheme } from './components/ThemeToggle'
 import { getBooksMetadata } from './services/storageService'
 import { openedBooks } from './utils/bookProgress'
 import AnnouncementTicker from './components/AnnouncementTicker'
@@ -39,9 +40,10 @@ export default function App() {
   useBackToClose(activeBook !== null, () => setActiveBook(null))
   useBackToClose(showDeckModal, () => setShowDeckModal(false))
 
-  // The site is light only. Older saved theme choices are ignored.
+  // Light is the default; dark is opt in (toggle in the header). index.html applies the saved
+  // choice before the first paint; this only makes sure the attribute is valid.
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', 'light')
+    applyTheme(readTheme())
   }, [])
 
   // Saved Favorite Vocabulary Deck state

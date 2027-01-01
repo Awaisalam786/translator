@@ -47,12 +47,40 @@
   --on-brand: #ffffff;
   --brand-press: #b0151f;   /* hover on a red button */
   --gold: #f5c542;          /* progress, achievements, highlights */
-  --flag: linear-gradient(90deg, var(--ink) 0 33.34%, var(--brand) 33.34% 66.67%, var(--gold) 66.67% 100%);
+  --brand-text: var(--brand); /* red used as text or a thin line: on dark it is lighter */
+  --on-gold: #202124;       /* ink on gold fills, in every theme */
+  --flag: linear-gradient(90deg, #202124 0 33.34%, var(--brand) 33.34% 66.67%, var(--gold) 66.67% 100%);
   --focus: #202124;
   --scrim: rgba(32, 33, 36, 0.4);
   --shadow: 0 1px 2px rgba(32, 33, 36, 0.06), 0 8px 24px rgba(32, 33, 36, 0.1);
   --shadow-card: 0 0 0 1px var(--line), 0 1px 2px rgba(32, 33, 36, 0.05), 0 6px 18px rgba(32, 33, 36, 0.06);
   --shadow-press: 0 2px 8px rgba(221, 38, 53, 0.25);
+}
+
+/* ── Dark theme: opt in with data-theme="dark" on <html> (the toggle in the header) ──
+   The German flag on near-black. Only the tokens change; components keep using them.
+   Body text 15:1, secondary text 7:1, red text 6:1, input edges 3.4:1, white on the red button 5:1.
+   Card edges (#2E3338) are decoration, the cards themselves are also set apart by their fill. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --desk: #121416;
+  --page: #1b1e21;
+  --fill: #23272b;
+  --neutral: #2a2e33;
+  --line: #2e3338;
+  --line-strong: #6b7278;   /* input and button edges: 3.4:1 on the cards (#5A6066 was only 2.6:1) */
+  --ink: #f1f3f4;
+  --ink-soft: #a8aeb4;
+  --brand: #d42a3c;         /* white on it is 5:1 (#E5384A would be 4.2:1) */
+  --brand-text: #ff6b78;
+  --on-brand: #ffffff;
+  --brand-press: #b0202f;
+  --gold: #f5c542;
+  --focus: #f1f3f4;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.3);
+  --shadow-press: 0 2px 8px rgba(212, 42, 60, 0.35);
 }
 
 :root {
@@ -233,7 +261,7 @@ button:disabled { cursor: not-allowed; }
 .btn-primary:active:not(:disabled) { transform: scale(0.97); }
 /* Off: grey, not a faded red */
 .btn-primary:disabled { border-color: var(--line); background: var(--neutral); color: var(--ink-soft); box-shadow: none; opacity: 1; }
-.btn-danger { color: var(--brand); }
+.btn-danger { color: var(--brand-text); }
 .btn-small { min-height: var(--tap); padding: var(--s2) 14px; }
 .btn-block { width: 100%; }
 
@@ -271,7 +299,7 @@ button:disabled { cursor: not-allowed; }
 /* Only for a mouse: on a touch screen the colour would stay after the tap */
 @media (hover: hover) {
   .btn:hover:not(:disabled), .icon-btn:hover:not(:disabled) { background: var(--fill); }
-  .icon-btn.is-danger:hover:not(:disabled) { color: var(--brand); }
+  .icon-btn.is-danger:hover:not(:disabled) { color: var(--brand-text); }
   .btn-primary:hover:not(:disabled) { background: var(--brand-press); border-color: var(--brand-press); }
 }
 
@@ -361,7 +389,7 @@ textarea.input { resize: vertical; line-height: 1.5; }
 }
 .notice svg { flex: none; margin-top: 2px; }
 .notice > div, .notice > span { min-width: 0; overflow-wrap: anywhere; }
-.notice-error { border-color: var(--brand); color: var(--brand); }
+.notice-error { border-color: var(--brand-text); color: var(--brand-text); }
 .notice-warn { border-color: var(--line-strong); }
 
 .progress { height: 8px; border-radius: 4px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
