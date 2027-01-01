@@ -945,3 +945,16 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 :root[data-theme='dark'] .trial-line strong { background: linear-gradient(transparent 40%, rgba(245, 197, 66, .35) 40%, rgba(245, 197, 66, .35) 92%, transparent 92%); }
 :root[data-theme='dark'] .greet-chip { background: var(--fill); }
 :root[data-theme='dark'] .slip-lang [aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #202124; }
+
+/* Page titles (Library, Words, Cards, Stats, Settings) sit in a neat box */
+.page-title:not(.greet-card) {
+  display: block;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--gold);
+  border-radius: var(--r-card);
+  background: var(--page);
+  box-shadow: 0 1px 2px rgba(32, 33, 36, .06);
+}
+.page-title:not(.greet-card) h1 { font-size: var(--text-xl); }
+:root[data-theme='dark'] .page-title:not(.greet-card) { box-shadow: none; }
