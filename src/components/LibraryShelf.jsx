@@ -438,6 +438,7 @@ export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSign
                 <div><strong>Sign out</strong><span className="soft small">Your books stay on this device.</span></div>
                 <button type="button" className="btn btn-small" onClick={handleSignOut}><LogOut size={18} aria-hidden="true" />Sign out</button>
               </div>
+              <div className="settings-credit"><p className="soft small">Credits: some translations come from <a href="https://en.wiktionary.org" target="_blank" rel="noreferrer">Wiktionary</a>, CC BY-SA 4.0.</p></div>
             </div>
           </div>
         )}
@@ -445,7 +446,6 @@ export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSign
 
       <footer className="library-foot">
         {storageInfo?.isWarning && <p className="notice notice-warn">{storageInfo.message}</p>}
-        <p>Some translations come from <a href="https://en.wiktionary.org" target="_blank" rel="noreferrer">Wiktionary</a>, CC BY-SA 4.0.</p>
       </footer>
 
       {showProfileModal && (

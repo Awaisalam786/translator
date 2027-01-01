@@ -844,3 +844,4 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 .add-first .soft, .add-first .small { color: #4A4433; }
 .add-first .btn:not(.btn-primary) { background: #fff; }
 .add-first hr, .add-first .divider { border-color: #F0DE9A; }
+.settings-credit { padding: var(--s3) 0 0; }
