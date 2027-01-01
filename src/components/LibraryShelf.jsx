@@ -9,6 +9,7 @@ import StatsView, { StatTile, bookCounts } from './StatsView'
 import { openedBooks, openedWhen, pageOf, percentOf } from '../utils/bookProgress'
 import { AccessContext } from './StudentAuthGate'
 import { useBackToClose } from '../utils/backToClose'
+import DemoBackdrop from './DemoBackdrop'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://ppyaxlytlrjtqdpbtjnk.supabase.co'
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_xfT7EODlWKoMGeJTt7GMHA_qNvN3el-'
@@ -298,6 +299,7 @@ export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSign
 
   return (
     <div className="library" hidden={!['home', 'library', 'stats', 'settings'].includes(page)} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
+      {home && books.length === 0 && <DemoBackdrop />}
       <main className="library-main">
         {onBooksPage && trialDaysLeft > 0 && !isPremium && (
           <p className="trial-line">

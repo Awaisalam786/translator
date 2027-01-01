@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { AlertCircle, CheckCircle2, Check, Copy } from 'lucide-react'
 import Brand from './Brand'
 import Meaning, { loadUrduFont } from './Meaning'
+import DemoBackdrop from './DemoBackdrop'
 
 // The example on the sign-in page. Written by hand, so it needs no network.
 const EXAMPLE = [
@@ -88,6 +89,7 @@ export function SignInScreen({
 
   return (
     <div className="auth">
+      <DemoBackdrop />
       <header className="auth-hero">
         <Brand />
         <div className="auth-intro">
