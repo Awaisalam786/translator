@@ -693,7 +693,7 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 .slip-lang { grid-area: lang; display: flex; }
 .slip-lang button {
   min-width: 56px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 var(--s2);
   border: 1px solid var(--line-strong);
   background: var(--page);
@@ -943,4 +943,5 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 :root[data-theme='dark'] .topbar .brand { background: var(--page); box-shadow: none; }
 :root[data-theme='dark'] .trial-line { background: var(--page); color: var(--ink); }
 :root[data-theme='dark'] .trial-line strong { background: linear-gradient(transparent 40%, rgba(245, 197, 66, .35) 40%, rgba(245, 197, 66, .35) 92%, transparent 92%); }
+:root[data-theme='dark'] .greet-chip { background: var(--fill); }
 :root[data-theme='dark'] .slip-lang [aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #202124; }
