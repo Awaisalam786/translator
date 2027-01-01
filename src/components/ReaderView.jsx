@@ -202,6 +202,7 @@ export default function ReaderView({
           word={selectedWord}
           sourceLang={book.sourceLang || 'de'}
           targetLang={targetLang}
+          onChangeLang={setTargetLang}
           sentenceContext={sentenceContext}
           targetRect={selectedRect}
           isFavorite={isWordFavorite ? isWordFavorite(selectedWord) : false}

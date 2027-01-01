@@ -193,8 +193,26 @@ a.ticker-text { text-decoration: underline; }
   padding: calc(var(--s2) + var(--sat)) calc(var(--s2) + var(--sar)) var(--s2) calc(var(--s4) + var(--sal));
 }
 .brand { font-weight: var(--fw-bold); }
+/* On phones the logo and name sit in a neat box */
+.topbar .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 6px var(--s3) 6px var(--s2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--page);
+  box-shadow: 0 1px 2px rgba(32, 33, 36, .06);
+}
 /* Flag stripe under the header: the top bar on phones, the name in the side bar on wide screens */
 .topbar::after, .sidebar > .brand::after { content: ''; position: absolute; right: 0; bottom: 0; left: 0; height: 3px; background: var(--flag); }
+.topbar .icon-btn:not([aria-current]) {
+  background: linear-gradient(180deg, #fff, #f1f3f4);
+  border: 1px solid var(--line);
+  transition: background .25s ease, opacity .25s ease;
+}
+.topbar .icon-btn:not([aria-current]):active { opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .topbar .icon-btn { transition: none; } }
 .topbar .icon-btn[aria-current] { background: var(--brand); color: var(--on-brand); }
 .bottomnav {
   position: fixed;
@@ -340,17 +358,17 @@ a.ticker-text { text-decoration: underline; }
 .continue {
   position: relative;
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: 72px minmax(0, 1fr);
   align-items: center;
   gap: var(--s3);
-  padding: var(--s4);
+  padding: var(--s3);
   border-radius: var(--r-card);
   background: var(--page);
   box-shadow: var(--shadow-card);
 }
-.continue-text { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.continue-text { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .page-pill { align-self: flex-start; padding: 2px 12px; border-radius: 99px; background: var(--fill); color: var(--ink-soft); font-size: var(--text-s); font-weight: var(--fw-medium); }
-.continue-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1); padding-top: var(--s1); }
+.continue-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1); padding-top: 2px; }
 .continue-actions > * { position: relative; z-index: 1; }
 .continue-actions .btn { min-width: 0; padding-inline: 12px; }
 .delete-book { color: var(--ink-soft); }
@@ -439,8 +457,8 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
   flex: none;
   gap: 2px;
   padding: calc(4px + var(--sat)) calc(var(--s1) + var(--sar)) 4px calc(var(--s1) + var(--sal));
-  border-bottom: 1px solid var(--line);
-  background: var(--page);
+  border-bottom: 1px solid #F6E3A1;
+  background: linear-gradient(180deg, #FFF8DB, #FEF3C7);
 }
 .reader-title { flex: 1; min-width: 0; padding: 0 var(--s1); font-size: var(--text-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reader-lang {
@@ -643,7 +661,7 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
   left: calc(8px + var(--sal));
   overflow-y: auto;
   display: grid;
-  grid-template: 'word close' auto 'meaning meaning' auto 'similar similar' auto 'actions actions' auto / minmax(0, 1fr) var(--tap);
+  grid-template: 'word lang close' auto 'meaning meaning meaning' auto 'similar similar similar' auto 'actions actions actions' auto / minmax(0, 1fr) auto var(--tap);
   align-items: center;
   gap: var(--s2);
   padding: var(--s2) var(--s3) var(--s3);
@@ -672,6 +690,19 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 .slip-none { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); }
 .slip-word { grid-area: word; min-width: 0; padding-left: var(--s1); font-size: var(--text-xl); font-weight: var(--fw-medium); hyphens: auto; overflow-wrap: anywhere; }
 .slip-close { grid-area: close; }
+.slip-lang { grid-area: lang; display: flex; }
+.slip-lang button {
+  min-width: 56px;
+  min-height: 36px;
+  padding: 0 var(--s2);
+  border: 1px solid var(--line-strong);
+  background: var(--page);
+  color: var(--ink);
+  font-size: var(--text-s);
+}
+.slip-lang button:first-child { border-radius: var(--r-control) 0 0 var(--r-control); }
+.slip-lang button:last-child { border-left: 0; border-radius: 0 var(--r-control) var(--r-control) 0; }
+.slip-lang [aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--page); font-weight: var(--fw-semibold); }
 .slip-actions { grid-area: actions; display: flex; align-items: center; gap: var(--s1); }
 .slip-actions .btn { flex: 1; min-width: 0; padding-inline: 10px; background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .slip-actions .btn:disabled { background: var(--neutral); border-color: var(--line); color: var(--ink-soft); opacity: 1; }
@@ -696,7 +727,7 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 @media (max-height: 499px) and (min-width: 560px) {
   .slip {
     bottom: 0;
-    grid-template: 'word meaning actions close' auto 'similar similar similar similar' auto / fit-content(30%) minmax(0, 1fr) auto var(--tap);
+    grid-template: 'word meaning actions lang close' auto 'similar similar similar similar similar' auto / fit-content(30%) minmax(0, 1fr) auto auto var(--tap);
     column-gap: var(--s3);
     padding: var(--s1) calc(var(--s1) + var(--sar)) calc(var(--s1) + var(--sab)) calc(var(--s4) + var(--sal));
   }
@@ -895,3 +926,13 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 :root[data-theme='dark'] .demo-bit.is-lit .demo-de { background: rgba(245, 197, 66, 0.14); }
 /* Cards that are plain white on the white page get the card fill on dark */
 :root[data-theme='dark'] :is(.stat, .set-card, .word-cards > li) { background: var(--page); }
+
+
+/* Highlighter-pen stroke behind the days left */
+.trial-line strong {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: linear-gradient(transparent 40%, rgba(245, 197, 66, .6) 40%, rgba(245, 197, 66, .6) 92%, transparent 92%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
