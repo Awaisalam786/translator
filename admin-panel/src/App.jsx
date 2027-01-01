@@ -601,6 +601,10 @@ export default function App() {
               <TextField id="ep-title" autoComplete="off" required label="EasyPaisa account name" value={settings.easyPaisaTitle} onChange={(v) => setSettings({ ...settings, easyPaisaTitle: v })} />
               <TextField id="fee" label="Price per month in Rs" type="number" inputMode="numeric" min="1" required value={settings.subscriptionFee} onChange={(v) => setSettings({ ...settings, subscriptionFee: v })} />
             </div>
+            <label className="check">
+              <input type="checkbox" role="switch" checked={settings.trialEnabled === true} onChange={(e) => setSettings({ ...settings, trialEnabled: e.target.checked })} />
+              {settings.trialEnabled === true ? 'Free trial is on: new learners get 3 days, then they pay' : 'Free trial is off: the app is open for everyone'}
+            </label>
             <div className="save-row">
               <button type="submit" className="btn btn-primary" disabled={busy === 'settings'}>{busy === 'settings' ? 'Saving…' : 'Save settings'}</button>
               <SaveMessage text={saveStatus} error={saveError} />

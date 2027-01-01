@@ -155,7 +155,8 @@ export async function fetchSupabaseSettings() {
         jazzCashTitle: data.jazz_cash_title || 'Awais Alam',
         easyPaisaNumber: data.easy_paisa_number || '0300-1234567',
         easyPaisaTitle: data.easy_paisa_title || 'Awais Alam',
-        subscriptionFee: data.subscription_fee || 500
+        subscriptionFee: data.subscription_fee || 500,
+        trialEnabled: data.trial_enabled === true
       }
     }
   } catch (e) {
@@ -170,13 +171,19 @@ export async function updateSupabaseSettings(settings) {
   const { data: row, error: readError } = await supabase.from('settings').select('id').order('id').limit(1).maybeSingle()
   if (readError || !row) return readError?.message || 'The settings row is missing.'
 
-  const { data, error } = await supabase.from('settings').update({
+  const fields = {
     jazz_cash_number: settings.jazzCashNumber,
     jazz_cash_title: settings.jazzCashTitle,
     easy_paisa_number: settings.easyPaisaNumber,
     easy_paisa_title: settings.easyPaisaTitle,
     subscription_fee: Number(settings.subscriptionFee)
-  }).eq('id', row.id).select('id')
+  }
+  let { data, error } = await supabase.from('settings').update({ ...fields, trial_enabled: settings.trialEnabled === true }).eq('id', row.id).select('id')
+  // The trial_enabled column comes from migration 016. Until it is run, the other settings still save.
+  if (error && /trial_enabled/.test(error.message)) {
+    ;({ data, error } = await supabase.from('settings').update(fields).eq('id', row.id).select('id'))
+    if (!error && data.length && settings.trialEnabled) return 'Saved, but the trial switch needs migration 016 in Supabase first.'
+  }
   return error?.message || (data.length ? '' : 'Not saved. Is this login an admin?')
 }
 
