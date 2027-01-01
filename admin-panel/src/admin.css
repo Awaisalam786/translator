@@ -319,3 +319,9 @@ textarea.input { field-sizing: content; min-height: 5.5rem; max-height: 50vh; }
 .bar-preview span { min-width: 0; overflow-wrap: anywhere; }
 .notices { display: grid; }
 .notices li { padding: var(--s3) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+
+/* Colour on the Analytics boxes: light yellow notice, flag-colour top edge on each figure */
+.waiting:not(.has-work) { background: linear-gradient(180deg, #FFF8DB, #FEF3C7); box-shadow: 0 0 0 1px #F6E3A1; }
+.figures > div { border-top: 4px solid var(--ink); background: var(--page); }
+.figures > div:nth-child(3n + 2) { border-top-color: var(--brand); }
+.figures > div:nth-child(3n + 3) { border-top-color: var(--gold); background: linear-gradient(180deg, #FFFDF2, var(--page)); }
