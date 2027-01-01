@@ -97,7 +97,9 @@ export function WeekChart({ title, data, field }) {
 }
 
 export function Status({ value }) {
-  const [text, tone] = { Pending: ['Waiting', 'warn'], Approved: ['Approved', 'ok'] }[value] || [value, 'error']
+  // Presentation only: the stored status may be any case
+  const key = String(value || '').trim().toLowerCase()
+  const [text, tone] = { pending: ['Waiting', 'warn'], approved: ['Approved', 'ok'] }[key] || [value, 'error']
   return <span className={`status status-${tone}`}>{text}</span>
 }
 

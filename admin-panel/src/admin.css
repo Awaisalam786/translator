@@ -149,7 +149,8 @@ html { scroll-padding-bottom: calc(var(--bar) + 12px); }
 .load-problem p { flex: 1 1 14rem; min-width: 0; }
 .show-more { justify-self: center; }
 .show-more .soft { font-weight: 400; }
-.btn-delete, .btn-delete:hover:not(:disabled) { border-color: var(--brand-text); background: var(--brand-text); color: var(--page); }
+.btn-delete { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.btn-delete:hover:not(:disabled) { border-color: var(--brand-press); background: var(--brand-press); color: var(--on-brand); }
 .toast {
   position: fixed;
   z-index: 8;
@@ -166,6 +167,11 @@ html { scroll-padding-bottom: calc(var(--bar) + 12px); }
   box-shadow: 0 0 0 1px var(--line), var(--shadow);
   overflow-wrap: anywhere;
 }
+
+/* Dialogs: white card, black text, flag stripe on top (it stays put while the body scrolls) */
+.dialog { box-shadow: 0 0 0 1px var(--line), 0 16px 48px rgba(32, 33, 36, 0.2); }
+.dialog::before { content: ''; flex: none; height: 4px; background: var(--flag); }
+.dialog-head h2 { color: var(--ink); }
 
 /* Dialogs on a phone on its side: use the height, keep clear of the camera */
 @media (max-height: 34em) { .dialog { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); } }
@@ -244,7 +250,7 @@ html { scroll-padding-bottom: calc(var(--bar) + 12px); }
 .payment { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 .payment-main { display: grid; gap: var(--s3); min-width: 0; }
 .payment-sum { font-size: var(--text-l); }
-.status { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: var(--text-s); font-weight: var(--fw-semibold); }
+.status { display: inline-block; text-transform: capitalize; padding: 2px 10px; border-radius: 99px; font-size: var(--text-s); font-weight: var(--fw-semibold); }
 .status-warn { background: var(--gold); color: var(--ink); }
 .status-ok { background: var(--fill); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .status-error { background: var(--page); color: var(--brand-text); box-shadow: inset 0 0 0 1px var(--brand-text); }
