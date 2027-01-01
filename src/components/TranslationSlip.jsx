@@ -19,6 +19,7 @@ export default function TranslationSlip({
   targetRect = null,
   isFavorite = false,
   onToggleFavorite,
+  onChangeLang,
   onClose
 }) {
   const [loading, setLoading] = useState(true)
@@ -206,6 +207,13 @@ export default function TranslationSlip({
   return (
     <section ref={slipRef} className={`slip ${ownLine ? 'has-long-word' : ''}`} aria-label={`Meaning of ${word}`}>
       <span className="slip-word book-text" lang={sourceLang}>{word}</span>
+
+      {onChangeLang && (
+        <div className="slip-lang" role="group" aria-label="Meaning in">
+          <button type="button" aria-pressed={targetLang === 'en'} onClick={() => onChangeLang('en')}>English</button>
+          <button type="button" aria-pressed={targetLang === 'ur'} lang="ur" onClick={() => onChangeLang('ur')}>اردو</button>
+        </div>
+      )}
 
       <div className={`slip-meaning ${translation?.length > 48 ? 'is-long' : ''}`} aria-live="polite">
         {loading ? (
