@@ -407,11 +407,23 @@ async function readAllRows(table, columns, order) {
   }
 }
 
+// Synonyms have no learner column at all. A failed read (table missing, no access) is
+// returned as synonymError so the word list can still be used without synonyms.
+export async function fetchSynonyms() {
+  try {
+    const { error, rows } = await readAllRows('word_synonyms', 'source_lang, word, synonym, times_seen', ['source_lang', 'word', 'synonym'])
+    return { synonymError: error, synonyms: rows }
+  } catch (e) {
+    return { synonymError: e?.message || 'unknown error', synonyms: [] }
+  }
+}
+
 export async function fetchWordsForExport() {
-  const [dictionary, lookups] = await Promise.all([
+  const [dictionary, lookups, syn] = await Promise.all([
     readAllRows('dictionary', 'source_lang, target_lang, word, translation', ['source_lang', 'target_lang', 'word']),
-    readAllRows('word_lookups', 'source_lang, target_lang, word, translation', ['id'])
+    readAllRows('word_lookups', 'source_lang, target_lang, word, translation', ['id']),
+    fetchSynonyms()
   ])
   const error = dictionary.error || lookups.error
-  return { error, dictionary: dictionary.rows, lookups: lookups.rows }
+  return { error, dictionary: dictionary.rows, lookups: lookups.rows, synonyms: syn.synonyms, synonymError: syn.synonymError }
 }

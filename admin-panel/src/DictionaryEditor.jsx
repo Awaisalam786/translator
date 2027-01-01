@@ -2,7 +2,8 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Trash2, Check } from 'lucide-react'
 import { isUrdu, loadUrduFont } from './Urdu'
 import { LoadProblem, Paged, Waiting, plainError } from './parts'
-import { fetchDictionary, updateDictionaryWord, deleteDictionaryWord } from './services/supabaseService'
+import { groupSynonyms } from './utils/wordsCsv'
+import { fetchDictionary, fetchSynonyms, updateDictionaryWord, deleteDictionaryWord } from './services/supabaseService'
 
 const rowKey = (d) => `${d.source_lang}|${d.target_lang}|${d.word}`
 
@@ -58,6 +59,15 @@ export default function DictionaryEditor({ askToDelete }) {
     return () => { current = false; clearTimeout(timer) }
   }, [search, attempt])
 
+  const [syn, setSyn] = useState(null) // null while loading: { map, error }
+  useEffect(() => {
+    let current = true
+    fetchSynonyms().then(({ synonyms, synonymError }) => {
+      if (current) setSyn({ map: groupSynonyms(synonyms), error: synonymError })
+    }).catch(() => current && setSyn({ map: new Map(), error: 'failed' }))
+    return () => { current = false }
+  }, [attempt])
+
   const rows = list?.rows || []
   useEffect(() => { if (rows.some(r => isUrdu(r.translation))) loadUrduFont() }, [rows])
 
@@ -95,6 +105,7 @@ export default function DictionaryEditor({ askToDelete }) {
       </div>
       <p className="soft">Learners see these translations. A correction here reaches everyone.</p>
 
+      {syn?.error && <p className="notice" role="status">Similar words are not available right now. The dictionary and the download still work.</p>}
       {list?.error && <LoadProblem what="The dictionary" onRetry={() => setAttempt(n => n + 1)} busy={searching} />}
       {!list && <Waiting>Loading…</Waiting>}
 
@@ -115,6 +126,9 @@ export default function DictionaryEditor({ askToDelete }) {
               <span className="dict-word">
                 <strong className="book-text" lang={d.source_lang}>{d.word}</strong>
                 <span className="soft small">{langName(d.source_lang)} to {langName(d.target_lang)}</span>
+                {(syn?.map.get(`${d.source_lang}|${d.word}`) || []).length > 0 && (
+                  <span className="dict-syn soft small break" lang={d.source_lang} dir="auto">Similar: {syn.map.get(`${d.source_lang}|${d.word}`).join(' | ')}</span>
+                )}
               </span>
               <GrowingInput
                 className={`input ${urdu ? 'urdu' : ''}`} lang={urdu ? 'ur' : d.target_lang}

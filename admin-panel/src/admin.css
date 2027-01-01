@@ -286,6 +286,7 @@ html { scroll-padding-bottom: calc(var(--bar) + 12px); }
 .dict .is-danger { grid-area: bin; }
 .dict-word { grid-area: word; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); min-width: 0; overflow-wrap: anywhere; }
 .dict-word strong { font-size: var(--text-l); }
+.dict-syn { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
 .dict .input { display: block; field-sizing: content; resize: none; overflow: hidden; overflow-wrap: anywhere; }
 .dict-note { grid-area: note; padding-top: var(--s1); }
 .dict .input.urdu { padding-block: 0 6px; /* the lowest strokes hang below the line */ font-size: 1.125rem; line-height: 2.1; }
