@@ -13,3 +13,13 @@ export async function fetchPaymentSettings() {
     fee: Number(data.subscription_fee)
   }
 }
+
+// Whether the admin has turned the 3-day trial on. Off by default, and off when it cannot be read.
+export async function fetchTrialEnabled() {
+  try {
+    const { data, error } = await supabase.from('settings').select('*').order('id').limit(1).maybeSingle()
+    return !error && data?.trial_enabled === true
+  } catch {
+    return false
+  }
+}

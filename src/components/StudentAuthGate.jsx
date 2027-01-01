@@ -1,6 +1,6 @@
 import React, { createContext, useState, useEffect, useRef } from 'react'
 import { Loader2 } from 'lucide-react'
-import { fetchPaymentSettings } from '../services/licenseService'
+import { fetchPaymentSettings, fetchTrialEnabled } from '../services/licenseService'
 import { supabase } from '../services/announcementService'
 import { SignInScreen, NewPasswordScreen, PaymentScreen } from './AuthScreens'
 
@@ -157,7 +157,8 @@ export default function StudentAuthGate({ children }) {
       const diffTime = now.getTime() - trialStart.getTime()
       const diffDays = diffTime / (1000 * 3600 * 24)
 
-      const remaining = Math.min(3, Math.max(0, Math.ceil(3 - diffDays)))
+      const trialEnabled = await fetchTrialEnabled()
+      const remaining = trialEnabled ? Math.min(3, Math.max(0, Math.ceil(3 - diffDays))) : 0
       setTrialDaysLeft(remaining)
       console.log('[AuthGate] Trial Started At:', profile?.trial_started_at, '| Days Elapsed:', diffDays.toFixed(2), '| Remaining:', remaining)
 
@@ -185,7 +186,7 @@ export default function StudentAuthGate({ children }) {
       console.log('[AuthGate] Has Valid Active License?:', hasLicense, '| Valid License Object:', validLicense)
 
       // Access granted if within 3-day trial OR has active license
-      if (diffDays <= 3 || hasLicense) {
+      if (!trialEnabled || diffDays <= 3 || hasLicense) {
         console.log('[AuthGate] ✅ ACCESS GRANTED!')
         setHasActiveAccess(true)
       } else {
