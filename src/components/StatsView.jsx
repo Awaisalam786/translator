@@ -44,10 +44,10 @@ export default function StatsView({ books, savedWords }) {
       </div>
 
       <div className="stats">
-        <StatTile icon={Languages} gold value={savedWords.length} label="Words saved" />
+        <StatTile icon={Languages} value={savedWords.length} label="Words saved" />
         <StatTile icon={Library} value={counts.total} label="Books" />
-        <StatTile icon={BookOpen} gold value={counts.inProgress} label="In progress" />
-        <StatTile icon={CheckCircle2} value={counts.finished} label="Finished" />
+        <StatTile icon={BookOpen} value={counts.inProgress} label="In progress" />
+        <StatTile icon={CheckCircle2} gold value={counts.finished} label="Finished" />
       </div>
 
       <section className="card" aria-labelledby="week-title">

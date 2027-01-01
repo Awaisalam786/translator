@@ -326,7 +326,7 @@ export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSign
 
         {home && books.length > 0 && (
           <div className="stats stats-home">
-            <StatTile icon={Languages} gold value={savedWords.length} label="Words saved" />
+            <StatTile icon={Languages} value={savedWords.length} label="Words saved" />
             <StatTile icon={BookOpen} value={counts.inProgress} label="In progress" />
             <StatTile icon={CheckCircle2} gold value={counts.finished} label="Finished" />
           </div>
