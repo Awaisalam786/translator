@@ -2,6 +2,7 @@ import React, { useContext } from 'react'
 import { BarChart3, BookOpen, Home, Languages, Layers, Library, Settings } from 'lucide-react'
 import Brand from './Brand'
 import { AccessContext } from './StudentAuthGate'
+import ThemeToggle from './ThemeToggle'
 
 // One list for the side bar (wide screens) and the bottom bar (phones)
 const ITEMS = [
@@ -17,7 +18,10 @@ export function Sidebar({ page, onGo }) {
   const { trialDaysLeft, isPremium } = useContext(AccessContext)
   return (
     <aside className="sidebar">
-      <Brand />
+      <div className="sidebar-head">
+        <Brand />
+        <ThemeToggle />
+      </div>
       <nav aria-label="Main">
         {[...ITEMS, { id: 'settings', icon: Settings, long: 'Settings' }].map(({ id, icon: Icon, long }) => (
           <button key={id} type="button" className="nav-item" aria-current={page === id ? 'page' : undefined} onClick={() => onGo(id)}>
@@ -37,9 +41,12 @@ export function TopBar({ page, onGo }) {
   return (
     <header className="topbar">
       <Brand />
+      <div className="topbar-actions">
+      <ThemeToggle />
       <button type="button" className="icon-btn" aria-label="Settings" title="Settings" aria-current={page === 'settings' ? 'page' : undefined} onClick={() => onGo('settings')}>
         <Settings size={22} aria-hidden="true" />
       </button>
+      </div>
     </header>
   )
 }

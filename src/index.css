@@ -88,7 +88,7 @@ a.ticker-text { text-decoration: underline; }
   line-height: 1.4;
 }
 @media (hover: hover) { .example-sentence button:hover { background: var(--neutral); } }
-.example-sentence button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+.example-sentence button[aria-pressed="true"] { background: var(--gold); color: var(--on-gold); }
 .example-answer {
   display: flex;
   flex-wrap: wrap;
@@ -227,7 +227,7 @@ a.ticker-text { text-decoration: underline; }
   letter-spacing: -0.01em;
 }
 .bottomnav-icon { display: grid; place-items: center; width: 44px; max-width: 100%; height: 28px; border-radius: 99px; }
-.bottomnav [aria-current] { color: var(--brand); font-weight: var(--fw-semibold); }
+.bottomnav [aria-current] { color: var(--brand-text); font-weight: var(--fw-semibold); }
 .bottomnav [aria-current] .bottomnav-icon { background: var(--brand); color: var(--on-brand); }
 @media (max-height: 499px) {
   .bottomnav button { flex-direction: row; gap: 4px; min-height: 44px; }
@@ -308,7 +308,7 @@ a.ticker-text { text-decoration: underline; }
 .stat strong { font-size: var(--text-2xl); font-weight: var(--fw-bold); line-height: 1.15; font-variant-numeric: tabular-nums; }
 .stat .small { line-height: 1.3; }
 .stat-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--neutral); color: var(--ink); }
-.stat-gold .stat-icon { background: var(--gold); }
+.stat-gold .stat-icon { background: var(--gold); color: var(--on-gold); }
 
 /* The whole book is the button; the bin sits above it */
 .stretch { min-height: var(--tap); padding: 0; border: 0; background: none; font: inherit; text-align: left; }
@@ -328,7 +328,7 @@ a.ticker-text { text-decoration: underline; }
   width: 100%;
   aspect-ratio: 2 / 3;
   border-radius: 6px 12px 12px 6px;
-  background: #ffffff;
+  background: var(--page); /* white in the light theme */
   object-fit: cover;
   object-position: top;
   box-shadow: 0 0 0 1px var(--line), 0 8px 18px rgba(32, 33, 36, 0.12);
@@ -354,7 +354,7 @@ a.ticker-text { text-decoration: underline; }
 .continue-actions > * { position: relative; z-index: 1; }
 .continue-actions .btn { min-width: 0; padding-inline: 12px; }
 .delete-book { color: var(--ink-soft); }
-@media (hover: hover) { .delete-book:hover { color: var(--brand); } }
+@media (hover: hover) { .delete-book:hover { color: var(--brand-text); } }
 
 .revise { display: grid; align-content: start; gap: var(--s3); padding: var(--s4); border-radius: var(--r-card); background: var(--page); box-shadow: var(--shadow-card); }
 .home-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
@@ -491,7 +491,7 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 .has-slip .text-page { padding-bottom: max(var(--s7), var(--slip-room, 0px)); }
 .tappable-word { padding: 0.32em 0; border-radius: 4px; cursor: pointer; }
 .tappable-word:active { background: var(--fill); }
-.tappable-word.is-picked { background: var(--gold); color: var(--ink); box-shadow: 0 0 0 2px var(--gold); padding-block: 0; }
+.tappable-word.is-picked { background: var(--gold); color: var(--on-gold); box-shadow: 0 0 0 2px var(--gold); padding-block: 0; }
 
 .pdf-view { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; }
 .pdf-scroll {
@@ -586,7 +586,7 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
   position: absolute;
   border-radius: 3px;
   background: var(--gold);
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 2px solid var(--on-gold);
   mix-blend-mode: multiply;
   pointer-events: none;
 }
@@ -675,7 +675,7 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 .slip-actions { grid-area: actions; display: flex; align-items: center; gap: var(--s1); }
 .slip-actions .btn { flex: 1; min-width: 0; padding-inline: 10px; background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .slip-actions .btn:disabled { background: var(--neutral); border-color: var(--line); color: var(--ink-soft); opacity: 1; }
-.slip-actions .is-on { background: var(--gold); }
+.slip-actions .is-on { background: var(--gold); color: var(--on-gold); }
 .slip-actions [aria-pressed="true"] { background: var(--page); border-color: var(--ink); color: var(--ink); }
 .slip-similar { grid-area: similar; padding: var(--s1) var(--s2) var(--s1) 0; color: var(--ink-soft); font-size: var(--text-s); hyphens: auto; overflow-wrap: anywhere; }
 
@@ -769,7 +769,7 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 .theme-choice:last-child { border: 0; }
 .theme-choice:focus-within { outline: 3px solid var(--focus); outline-offset: -2px; border-radius: var(--r-control); }
 .theme-sample { flex: none; width: 108px; padding: var(--s3) 0; border-radius: var(--r-book); background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px var(--line-strong); text-align: center; }
-.theme-sample mark { padding: 1px 3px; border-radius: 3px; background: var(--gold); }
+.theme-sample mark { padding: 1px 3px; border-radius: 3px; background: var(--gold); color: var(--on-gold); }
 .theme-name { display: grid; flex: 1; }
 
 /* ── Faded German demo text behind the page (decorative) ─────────────────── */
@@ -815,15 +815,15 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
   width: 100%;
   min-height: 48px;
   padding: 0 var(--s4);
-  border: 1.5px solid #202124;
+  border: 1.5px solid var(--ink);
   border-radius: 999px;
-  color: #202124;
+  color: var(--ink);
   font-size: var(--text-m);
   font-weight: 600;
   letter-spacing: -0.005em;
   text-decoration: none;
   text-align: center;
-  background: #fff;
+  background: var(--page);
   transition: background-color .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 .auth-links .link-btn::after { content: '\2192'; font-weight: 500; transition: transform .18s ease; }
@@ -834,17 +834,17 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
   min-height: 44px;
   font-size: var(--text-s);
   font-weight: 600;
-  color: #202124;
-  background-image: linear-gradient(#DD2635, #DD2635);
+  color: var(--ink);
+  background-image: linear-gradient(var(--brand), var(--brand));
   background-repeat: no-repeat;
   background-position: center calc(50% + 12px);
   background-size: 0% 2px;
 }
 .auth-links .link-btn + .link-btn::after { content: none; }
 @media (hover: hover) {
-  .auth-links .link-btn:hover { background: #202124; color: #fff; box-shadow: 0 6px 14px rgba(32, 33, 36, .18); }
+  .auth-links .link-btn:hover { background: var(--ink); color: var(--page); box-shadow: 0 6px 14px rgba(32, 33, 36, .18); }
   .auth-links .link-btn:hover::after { transform: translateX(3px); }
-  .auth-links .link-btn + .link-btn:hover { background-color: transparent; color: #202124; box-shadow: none; background-size: 60% 2px; transition: background-size .25s ease; }
+  .auth-links .link-btn + .link-btn:hover { background-color: transparent; color: var(--ink); box-shadow: none; background-size: 60% 2px; transition: background-size .25s ease; }
 }
 .auth-links .link-btn:focus-visible { outline: 3px solid #F5C542; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
@@ -861,3 +861,37 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 .add-first hr, .add-first .divider { border-color: #F0DE9A; }
 .settings-credit { padding: var(--s3) 0 0; }
 @media (min-width: 1024px) { .trial-line { display: none; } }
+
+/* ── Dark theme details (tokens are in ui.css) ───────────────────────────── */
+
+/* Book pages stay white paper, a little softer so they do not glare; the gold word mark
+   and the text layer are separate elements, so positions and hit areas do not change. */
+:root[data-theme='dark'] .pdf-page canvas,
+:root[data-theme='dark'] .pdf-page img,
+:root[data-theme='dark'] img.cover { filter: brightness(0.9); }
+:root[data-theme='dark'] .auth-form-inner { box-shadow: 0 0 0 1px var(--line), 0 20px 60px rgba(0, 0, 0, 0.5); }
+:root[data-theme='dark'] .bottomnav { box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35); }
+:root[data-theme='dark'] .flashcard { box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); }
+:root[data-theme='dark'] .cover { box-shadow: 0 0 0 1px var(--line), 0 8px 18px rgba(0, 0, 0, 0.45); }
+:root[data-theme='dark'] .demo-bit { color: rgba(241, 243, 244, 0.08); }
+:root[data-theme='dark'] .demo-bit small { color: rgba(168, 174, 180, 0.16); }
+:root[data-theme='dark'] .auth-links .link-btn:hover { box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4); }
+:root[data-theme='dark'] .add-first { background: var(--page); border: 1px solid #8a7430; }
+:root[data-theme='dark'] .add-first .soft, :root[data-theme='dark'] .add-first .small { color: var(--ink-soft); }
+:root[data-theme='dark'] .add-first .btn:not(.btn-primary) { background: var(--fill); }
+:root[data-theme='dark'] .add-first hr, :root[data-theme='dark'] .add-first .divider { border-color: #5a4d20; }
+
+/* ── Theme toggle: moon in light mode, sun in dark mode ─────────────────── */
+
+.theme-toggle { color: var(--ink); transition: transform 0.18s ease-out; }
+.theme-toggle:active { transform: scale(0.86) rotate(-12deg); }
+.theme-toggle svg { transition: transform 0.25s ease-out; }
+.theme-toggle:active svg { transform: rotate(24deg); }
+.topbar-actions { display: flex; align-items: center; gap: var(--s1); }
+.sidebar-head { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); flex: none; }
+.sidebar-head > .brand { padding: 0 var(--s2) var(--s3); }
+.sidebar-head::after { content: ''; position: absolute; right: var(--s2); bottom: 0; left: var(--s2); height: 3px; border-radius: 2px; background: var(--flag); }
+.sidebar-head .theme-toggle { margin-top: -6px; }
+:root[data-theme='dark'] .demo-bit.is-lit .demo-de { background: rgba(245, 197, 66, 0.14); }
+/* Cards that are plain white on the white page get the card fill on dark */
+:root[data-theme='dark'] :is(.stat, .set-card, .word-cards > li) { background: var(--page); }
