@@ -936,3 +936,11 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+
+/* Dark: the yellow reader header, trial box and gear wash become dark surfaces with a gold accent */
+:root[data-theme='dark'] .reader-head { background: var(--page); border-bottom-color: #8a7430; }
+:root[data-theme='dark'] .topbar .icon-btn:not([aria-current]) { background: var(--fill); border-color: var(--line); }
+:root[data-theme='dark'] .topbar .brand { background: var(--page); box-shadow: none; }
+:root[data-theme='dark'] .trial-line { background: var(--page); color: var(--ink); }
+:root[data-theme='dark'] .trial-line strong { background: linear-gradient(transparent 40%, rgba(245, 197, 66, .35) 40%, rgba(245, 197, 66, .35) 92%, transparent 92%); }
+:root[data-theme='dark'] .slip-lang [aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #202124; }
