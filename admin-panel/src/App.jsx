@@ -109,6 +109,7 @@ export default function App() {
   const [toast, setToast] = useState('')
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
+  const [exportNote, setExportNote] = useState('')
 
   const [keyType, setKeyType] = useState('1 Month')
   const [annTitle, setAnnTitle] = useState('')
@@ -171,11 +172,13 @@ export default function App() {
   const handleExportWords = async () => {
     setExporting(true)
     setExportError('')
-    const { error, dictionary, lookups: lookupRows } = await fetchWordsForExport()
+    setExportNote('')
+    const { error, dictionary, lookups: lookupRows, synonyms, synonymError } = await fetchWordsForExport()
     setExporting(false)
+    setExportNote(synonymError ? 'The file was made, but the synonyms could not be read, so those two columns are empty.' : '')
     if (error) return setExportError(`Could not make the file: ${error}. Try again.`)
     if (dictionary.length + lookupRows.length === 0) return setExportError('There are no words to download yet.')
-    downloadWordsCsv(buildWordsCsv(dictionary, lookupRows))
+    downloadWordsCsv(buildWordsCsv(dictionary, lookupRows, synonyms))
   }
 
   const handleSaveAnnouncementBar = async (e) => {
@@ -509,8 +512,9 @@ export default function App() {
           <>
             <section className="panel">
               <h2>Download words</h2>
-              <p className="soft">An Excel file (CSV) with every word, its translation, the languages and how many times learners looked it up. It has no learner names or emails.</p>
+              <p className="soft">An Excel file (CSV) with every word, its translation, the languages and how many times learners looked it up, and the similar words (synonyms) saved for each word. It has no learner names or emails.</p>
               {exportError && <p className="notice notice-error" role="alert">{exportError}</p>}
+              {exportNote && <p className="notice" role="status">{exportNote}</p>}
               <button type="button" className="btn btn-primary" onClick={handleExportWords} disabled={exporting}>
                 {exporting ? 'Making the file…' : 'Download Excel (CSV)'}
               </button>
