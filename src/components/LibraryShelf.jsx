@@ -9,6 +9,7 @@ import StatsView, { StatTile, bookCounts } from './StatsView'
 import { openedBooks, openedWhen, pageOf, percentOf } from '../utils/bookProgress'
 import { AccessContext } from './StudentAuthGate'
 import { useBackToClose } from '../utils/backToClose'
+import DemoBackdrop from './DemoBackdrop'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://ppyaxlytlrjtqdpbtjnk.supabase.co'
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_xfT7EODlWKoMGeJTt7GMHA_qNvN3el-'
@@ -298,6 +299,7 @@ export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSign
 
   return (
     <div className="library" hidden={!['home', 'library', 'stats', 'settings'].includes(page)} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
+      {home && books.length === 0 && <DemoBackdrop />}
       <main className="library-main">
         {onBooksPage && trialDaysLeft > 0 && !isPremium && (
           <p className="trial-line">
@@ -436,6 +438,7 @@ export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSign
                 <div><strong>Sign out</strong><span className="soft small">Your books stay on this device.</span></div>
                 <button type="button" className="btn btn-small" onClick={handleSignOut}><LogOut size={18} aria-hidden="true" />Sign out</button>
               </div>
+              <div className="settings-credit"><p className="soft small">Credits: some translations come from <a href="https://en.wiktionary.org" target="_blank" rel="noreferrer">Wiktionary</a>, CC BY-SA 4.0.</p></div>
             </div>
           </div>
         )}
@@ -443,7 +446,6 @@ export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSign
 
       <footer className="library-foot">
         {storageInfo?.isWarning && <p className="notice notice-warn">{storageInfo.message}</p>}
-        <p>Some translations come from <a href="https://en.wiktionary.org" target="_blank" rel="noreferrer">Wiktionary</a>, CC BY-SA 4.0.</p>
       </footer>
 
       {showProfileModal && (
