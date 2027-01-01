@@ -838,3 +838,9 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 
 /* Read by screen readers only */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* First-book card: light yellow, a soft wash of the flag gold */
+.add-first { background: linear-gradient(180deg, #FFF8DB 0%, #FEF3C7 100%); border: 1px solid #F6E3A1; }
+.add-first .soft, .add-first .small { color: #4A4433; }
+.add-first .btn:not(.btn-primary) { background: #fff; }
+.add-first hr, .add-first .divider { border-color: #F0DE9A; }
