@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext, useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { AlertCircle, BookOpen, Camera, CheckCircle2, ChevronRight, FileText, HardDrive, Languages, Layers, LogOut, Play, Plus, Trash2, Upload, User, X } from 'lucide-react'
+import { AlertCircle, BookOpen, Camera, CheckCircle2, ChevronRight, Clock, FileText, HardDrive, Languages, Layers, LogOut, Moon, Play, Plus, Sun, Sunrise, Trash2, Upload, User, X } from 'lucide-react'
 import { getBooksMetadata, deleteBookComplete, getStorageStatus } from '../services/storageService'
 import ProfileModal from './ProfileModal'
 import StorageModal from './StorageModal'
@@ -303,15 +303,21 @@ export default function LibraryShelf({ page = 'home', onGo, onSelectBook, onSign
       <main className="library-main">
         {onBooksPage && trialDaysLeft > 0 && !isPremium && (
           <p className="trial-line">
-            Free trial: <strong>{trialDaysLeft} {trialDaysLeft === 1 ? 'day' : 'days'} left</strong>
+            <Clock size={16} aria-hidden="true" />
+            <span>Free trial <strong>{trialDaysLeft} {trialDaysLeft === 1 ? 'day' : 'days'} left</strong></span>
           </p>
         )}
 
         {home && (
-          <div className="page-title page-title-row">
-            <div>
-              <p className="eyebrow">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-              <h1>{greeting}{firstName ? `, ${firstName}` : ''}</h1>
+          <div className="page-title page-title-row greet-card">
+            <div className="greet-main">
+              <span className="greet-chip" aria-hidden="true">
+                {hour < 12 ? <Sunrise size={22} /> : hour < 18 ? <Sun size={22} /> : <Moon size={22} />}
+              </span>
+              <div className="greet-text">
+                <p className="eyebrow">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+                <h1>{greeting}{firstName ? `, ${firstName}` : ''}</h1>
+              </div>
             </div>
             {books.length > 0 && !isProcessing && (
               <UploadChoice icon={Upload} label="Upload PDF" accept=".txt,.pdf" primary onFiles={(files) => handleFileUpload(files, false)} />
