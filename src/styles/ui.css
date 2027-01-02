@@ -4,14 +4,13 @@
 
 /* Fonts, all bundled with the app (no requests to Google).
    Inter: the sans for every screen, weights 400/500/600/700.
-   Literata: the serif for book text only, one weight (500).
+   Book text uses Inter too.
    Noto Nastaliq Urdu is loaded on demand by the components that show Urdu.
    Each font file is downloaded only when a weight is first used. */
 @import '@fontsource/inter/latin-400.css';
 @import '@fontsource/inter/latin-500.css';
 @import '@fontsource/inter/latin-600.css';
 @import '@fontsource/inter/latin-700.css';
-@import '@fontsource/literata/latin-500.css';
 
 /* Fallback with the same width and height as Inter, so the text does not jump
    when Inter arrives. Arial (or Liberation Sans on Linux) is the stand-in. */
@@ -90,7 +89,7 @@
    Urdu has its own Nastaliq face, because Latin faces cannot join its script.
    Inter and Literata both have the full Latin set used by German (ä ö ü ß). */
   --sans: 'Inter', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --serif: 'Literata', Georgia, 'Times New Roman', serif;
+  --serif: var(--sans); /* one clean sans-serif everywhere; the old book serif is retired */
   --urdu: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Geeza Pro', serif;
 
   /* Weights. Inter 400 for text, 500 for nav and quiet emphasis, 600 for
@@ -200,7 +199,7 @@ button:disabled { cursor: not-allowed; }
 }
 
 /* The book's own language */
-.book-text { font-family: var(--serif); font-weight: 500; font-synthesis: none; } /* only 500 is loaded: no fake bold */
+.book-text { font-family: var(--serif); font-weight: 400; letter-spacing: .005em; } /* only 500 is loaded: no fake bold */
 
 /* Urdu always carries lang="ur" dir="rtl" as well */
 .urdu {

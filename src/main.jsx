@@ -44,7 +44,7 @@ import interRegular from '@fontsource/inter/files/inter-latin-400-normal.woff2?u
 import interSemibold from '@fontsource/inter/files/inter-latin-600-normal.woff2?url'
 
 // Start the two Inter weights used on the first screen (body and headings) as
-// soon as the page loads. Other weights and Literata download when first used.
+// soon as the page loads. Other weights download when first used.
 const preloadFont = (href) => {
   const link = document.createElement('link')
   link.rel = 'preload'
