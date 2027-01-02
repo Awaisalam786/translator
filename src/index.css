@@ -796,6 +796,12 @@ html:has(.app-reading) { overflow: hidden; overscroll-behavior: none; } /* no "p
 .mcq-empty { justify-items: start; }
 .mcq-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 .mcq-prompt { margin-bottom: var(--s1); }
+.mcq-settings { display: grid; gap: var(--s4); }
+.mcq-setting-label { display: block; margin-bottom: var(--s1); font-weight: var(--fw-semibold); }
+.mcq-settings .segments button { padding: var(--s1) var(--s2); font-size: 1rem; overflow-wrap: anywhere; }
+.mcq-settings .field > .soft { margin: var(--s1) 0 0; }
+.mcq-next { margin: 0; font-weight: var(--fw-semibold); }
+.week-strong { margin: var(--s2) 0 var(--s3); }
 .mcq-option {
   display: flex;
   align-items: center;

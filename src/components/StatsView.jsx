@@ -3,6 +3,7 @@ import { BookOpen, CheckCircle2, Languages, Library, ListChecks, Percent, Star }
 import Meaning from './Meaning'
 import { meaningOf } from '../utils/mcq'
 import { readQuizLog, weekSummary } from '../utils/quizLog'
+import { MAX_BOX, STRONG_FROM, readBoxes, strongSummary } from '../utils/wordBoxes'
 import Cover from './BookCover'
 import { isFinished, openedBooks, pageOf, percentOf } from '../utils/bookProgress'
 
@@ -39,6 +40,7 @@ export default function StatsView({ books, savedWords, onPractise }) {
   const days = lastSevenDays(savedWords)
   const max = Math.max(1, ...days.map(d => d.count))
   const quiz = weekSummary(readQuizLog(), savedWords)
+  const { strong, total } = strongSummary(readBoxes(), savedWords)
 
   return (
     <>
@@ -69,6 +71,7 @@ export default function StatsView({ books, savedWords, onPractise }) {
 
       <section className="card" aria-labelledby="quiz-week-title">
         <h2 id="quiz-week-title">This week</h2>
+        {total > 0 && <p className="week-strong"><strong>{strong} of {total}</strong> saved {total === 1 ? 'word is' : 'words are'} strong (box {STRONG_FROM} or {MAX_BOX}).</p>}
         {quiz.answered === 0 ? (
           <div className="week-empty">
             <p className="soft">Take a quiz to see your week.</p>

@@ -1,41 +1,119 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, RotateCcw, XCircle } from 'lucide-react'
 import Meaning from './Meaning'
-import { MIN_WORDS, buildRound, meaningOf, quizPool } from '../utils/mcq'
-import { POINTS_PER_CORRECT, logQuizAnswer } from '../utils/quizLog'
+import {
+  MCQ_DIRECTION_KEY, MCQ_MODE_KEY, MIN_WORDS, OPTIONS, ROUND_SIZE,
+  buildRound, distinctPairs, languageName, languagePair, meaningOf, quizPool, readChoice, shuffle, writeChoice
+} from '../utils/mcq'
+import { POINTS_PER_CORRECT, logQuizAnswer, readQuizLog } from '../utils/quizLog'
+import { BOX_DAYS, MAX_BOX, STRONG_FROM, dueCount, pickSmart, readBoxes, recordAnswer } from '../utils/wordBoxes'
+import { sampleDictionary } from '../services/dictionaryStore'
 
-// Multiple choice: rounds of up to 10 questions from the saved words, with a result screen at the end
+const DIRECTIONS = ['to-meaning', 'to-word', 'mixed']
+const MODES = ['smart', 'all']
+
+// Multiple choice: rounds of up to 10 questions from the learner's own saved words.
+// Wrong options can also come from the shared word list, so a small word list still gets four options.
 export default function McqQuiz({ savedWords, startWords, onTyping }) {
   const pool = useMemo(() => quizPool(savedWords), [savedWords])
+  const pair = useMemo(() => languagePair(pool), [pool])
+  const [direction, setDirection] = useState(() => readChoice(MCQ_DIRECTION_KEY, DIRECTIONS, 'mixed'))
+  const [mode, setMode] = useState(() => readChoice(MCQ_MODE_KEY, MODES, 'smart'))
+  const [phase, setPhase] = useState('setup') // 'setup', 'loading', 'short', 'round'
   const [round, setRound] = useState(null) // { questions, index, picked, answers }
   const nextRef = useRef(null)
   const headRef = useRef(null)
+  const runId = useRef(0)
 
-  const start = (targets) => setRound({ questions: buildRound(pool, targets), index: 0, picked: null, answers: [] })
+  const chooseDirection = (d) => { setDirection(d); writeChoice(MCQ_DIRECTION_KEY, d) }
+  const chooseMode = (m) => { setMode(m); writeChoice(MCQ_MODE_KEY, m) }
+
+  // targets: words to ask about; without them the chosen practice mode picks up to 10
+  const start = async (targets) => {
+    const id = ++runId.current
+    setPhase('loading')
+    const chosen = targets?.length
+      ? shuffle(targets).slice(0, ROUND_SIZE)
+      : mode === 'smart' ? pickSmart(pool, readQuizLog(), readBoxes(), Date.now(), ROUND_SIZE) /* asked in priority order */ : shuffle(pool).slice(0, ROUND_SIZE)
+    // One sample of the shared list per round; any failure just means fewer choices to pick from
+    const lists = await Promise.all(distinctPairs(pool).map(p => sampleDictionary(p.source, p.target, 60)))
+    if (id !== runId.current) return
+    const built = buildRound(pool, chosen, { shared: lists.flat(), direction })
+    if (built.short) { setRound(null); setPhase('short'); return }
+    setRound({ questions: built.questions, index: 0, picked: null, answers: [] })
+    setPhase('round')
+  }
 
   // Opened from "Practise these": start at once with those words
   const started = useRef(false)
   useEffect(() => {
-    if (started.current || pool.length < MIN_WORDS) return
+    if (started.current || !startWords?.length || pool.length < MIN_WORDS) return
     started.current = true
-    const wanted = startWords?.length ? pool.filter(p => startWords.some(w => w.toLowerCase() === p.word.toLowerCase())) : []
-    start(wanted.length ? wanted : pool)
+    const wanted = pool.filter(p => startWords.some(w => w.toLowerCase() === p.word.toLowerCase()))
+    if (wanted.length) start(wanted)
   }, [pool]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { runId.current++ }, [])
 
   // Keep the screen in step: after answering, "Next" gets focus; a new question moves focus to its heading
   useEffect(() => { if (round?.picked) nextRef.current?.focus() }, [round?.picked])
-  useEffect(() => { headRef.current?.focus() }, [round?.index])
+  useEffect(() => { if (phase === 'round') headRef.current?.focus() }, [round?.index, phase])
+
+  const src = languageName(pair.source), tgt = languageName(pair.target)
+  const labels = { 'to-meaning': `${src} to ${tgt}`, 'to-word': `${tgt} to ${src}`, mixed: 'Mixed' }
+
+  const settings = (
+    <div className="mcq-settings">
+      <div className="field">
+        <span className="mcq-setting-label" id="mcq-dir-label">Ask me</span>
+        <div className="segments" role="group" aria-labelledby="mcq-dir-label">
+          {DIRECTIONS.map(d => <button key={d} type="button" aria-pressed={direction === d} onClick={() => chooseDirection(d)}>{labels[d]}</button>)}
+        </div>
+      </div>
+      <div className="field">
+        <span className="mcq-setting-label" id="mcq-mode-label">Words</span>
+        <div className="segments" role="group" aria-labelledby="mcq-mode-label">
+          <button type="button" aria-pressed={mode === 'smart'} onClick={() => chooseMode('smart')}>Smart practice</button>
+          <button type="button" aria-pressed={mode === 'all'} onClick={() => chooseMode('all')}>All my words</button>
+        </div>
+        <p className="soft small">{mode === 'smart'
+          ? 'Up to 10 words: the ones you got wrong first, then new words, then the ones you have not seen for the longest time.'
+          : 'Up to 10 of your saved words, picked at random.'}</p>
+      </div>
+    </div>
+  )
 
   if (pool.length < MIN_WORDS) {
     return (
       <div className="practice mcq-empty">
-        <h3>Save at least {MIN_WORDS} words to start multiple choice</h3>
-        <p className="soft">Multiple choice needs {MIN_WORDS} saved words with different meanings. You have {pool.length}. You can still practise by typing.</p>
+        <h3>Save a word to start multiple choice</h3>
+        <p className="soft">Multiple choice asks about your own saved words, and they need a meaning. You can still practise by typing.</p>
         <button type="button" className="btn btn-primary btn-block" onClick={onTyping}>Use the typing quiz</button>
       </div>
     )
   }
-  if (!round) return null
+
+  if (phase === 'short') {
+    return (
+      <div className="practice mcq-empty">
+        <h3>Not enough words for four options</h3>
+        <p className="soft">Each question needs {OPTIONS} different answers. You have {pool.length} saved {pool.length === 1 ? 'word' : 'words'} and the shared word list could not be reached. Save more words, or try again when you are online. You can still practise by typing.</p>
+        <button type="button" className="btn btn-primary btn-block" onClick={() => start()}>Try again</button>
+        <button type="button" className="btn btn-block" onClick={onTyping}>Use the typing quiz</button>
+        {settings}
+      </div>
+    )
+  }
+
+  if (phase === 'loading') return <div className="practice mcq"><p className="soft" role="status">Getting your questions…</p></div>
+
+  if (phase === 'setup' || !round) {
+    return (
+      <div className="practice mcq">
+        {settings}
+        <button type="button" className="btn btn-primary btn-block" onClick={() => start()}>Start round</button>
+      </div>
+    )
+  }
 
   const { questions, index, picked, answers } = round
   const finished = index >= questions.length
@@ -43,7 +121,15 @@ export default function McqQuiz({ savedWords, startWords, onTyping }) {
   if (finished) {
     const correct = answers.filter(a => a.correct).length
     const missed = answers.filter(a => !a.correct).map(a => a.target)
+    const up = answers.filter(a => a.to > a.from)
+    const weak = answers.filter(a => !a.correct)
     const percent = Math.round((correct / questions.length) * 100)
+    const due = dueCount(pool, readQuizLog(), readBoxes())
+    const next = weak.length
+      ? `Next: practise the ${weak.length} weak ${weak.length === 1 ? 'word' : 'words'} again. Smart practice asks them first.`
+      : due > 0
+        ? `Next: ${due} ${due === 1 ? 'word is' : 'words are'} due. Start another round.`
+        : `Nothing is due right now. Words in box 2 come back after ${BOX_DAYS[2]} day, box 3 after ${BOX_DAYS[3]} days, box 4 after ${BOX_DAYS[4]} days.`
     return (
       <div className="practice mcq">
         <h3 tabIndex={-1} ref={headRef} className="mcq-title">Round finished</h3>
@@ -52,24 +138,43 @@ export default function McqQuiz({ savedWords, startWords, onTyping }) {
           <div className="stat"><strong>{percent}%</strong><span className="soft small">Success</span></div>
           <div className="stat stat-gold"><strong>{correct * POINTS_PER_CORRECT}</strong><span className="soft small">Points</span></div>
         </div>
-        <p className="soft small">{POINTS_PER_CORRECT} points for each correct answer.</p>
-        {missed.length > 0 ? (
-          <section aria-labelledby="mcq-missed">
-            <h4 id="mcq-missed">Words to practise</h4>
+        <p className="soft small">{POINTS_PER_CORRECT} points for each correct answer. Every word sits in a box from 1 (weak) to {MAX_BOX}; a right answer moves it up one box, a wrong answer sends it back to box 1.</p>
+        {up.length > 0 && (
+          <section aria-labelledby="mcq-up">
+            <h4 id="mcq-up">Moved up</h4>
             <ul className="rows word-cards">
-              {missed.map(item => (
-                <li key={item.word}>
+              {up.map(a => (
+                <li key={a.target.word}>
                   <div className="rows-text">
-                    <span className="deck-word book-text" lang={item.sourceLang || 'de'}>{item.word}</span>
-                    <Meaning text={meaningOf(item)} />
+                    <span className="deck-word book-text" lang={a.target.sourceLang || 'de'}>{a.target.word}</span>
+                    <Meaning text={meaningOf(a.target)} />
                   </div>
+                  <span className="hard-count">Box {a.from} to {a.to}{a.to >= STRONG_FROM ? ', strong' : ''}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {weak.length > 0 ? (
+          <section aria-labelledby="mcq-missed">
+            <h4 id="mcq-missed">Still weak</h4>
+            <ul className="rows word-cards">
+              {weak.map(a => (
+                <li key={a.target.word}>
+                  <div className="rows-text">
+                    <span className="deck-word book-text" lang={a.target.sourceLang || 'de'}>{a.target.word}</span>
+                    <Meaning text={meaningOf(a.target)} />
+                  </div>
+                  <span className="hard-count">Box 1</span>
                 </li>
               ))}
             </ul>
           </section>
         ) : <p><strong>Every answer was right.</strong></p>}
+        <p className="mcq-next">{next}</p>
         {missed.length > 0 && <button type="button" className="btn btn-primary btn-block" onClick={() => start(missed)}>Practise missed words</button>}
-        <button type="button" className={`btn btn-block ${missed.length ? '' : 'btn-primary'}`} onClick={() => start(pool)}><RotateCcw size={18} aria-hidden="true" />New round</button>
+        {settings}
+        <button type="button" className={`btn btn-block ${missed.length ? '' : 'btn-primary'}`} onClick={() => start()}><RotateCcw size={18} aria-hidden="true" />New round</button>
       </div>
     )
   }
@@ -80,11 +185,12 @@ export default function McqQuiz({ savedWords, startWords, onTyping }) {
   const choose = (option) => {
     if (picked) return
     logQuizAnswer(q.target.word, option.correct, 'mcq')
-    setRound(r => ({ ...r, picked: option.key, answers: [...r.answers, { target: q.target, correct: option.correct }] }))
+    const { from, to } = recordAnswer(q.target.word, option.correct)
+    setRound(r => ({ ...r, picked: option.key, answers: [...r.answers, { target: q.target, correct: option.correct, from, to }] }))
   }
   const next = () => setRound(r => ({ ...r, index: r.index + 1, picked: null }))
   const last = index === questions.length - 1
-  const right = picked === q.target.word
+  const right = Boolean(picked) && q.options.find(o => o.key === picked)?.correct
   const so_far = answers.filter(a => a.correct).length
 
   return (
