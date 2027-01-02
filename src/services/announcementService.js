@@ -2,7 +2,25 @@ import { createClient } from '@supabase/supabase-js'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://ppyaxlytlrjtqdpbtjnk.supabase.co'
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_xfT7EODlWKoMGeJTt7GMHA_qNvN3el-'
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+
+// When someone comes back from Google, the address carries the session (#access_token=...)
+// or an error. Read it now, before the client below removes it from the address.
+export const authReturn = (() => {
+  try {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const query = new URLSearchParams(window.location.search)
+    const error = params.get('error_description') || query.get('error_description') || params.get('error') || query.get('error')
+    const hasSession = params.has('access_token') && params.get('type') !== 'recovery'
+    return { error: error || '', hasSession }
+  } catch {
+    return { error: '', hasSession: false }
+  }
+})()
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  // Read the session from the address after the return from Google (this is also the default)
+  auth: { detectSessionInUrl: true }
+})
 
 const ANNOUNCEMENT_STORAGE_KEY = 'leselampe_announcement_dismissed'
 export const LIVE_CONFIG_STORAGE_KEY = 'leselampe_announcement_live_config'
@@ -140,4 +158,22 @@ export function dismissAnnouncement(announcementId, updatedAt) {
   try {
     localStorage.setItem(`${ANNOUNCEMENT_STORAGE_KEY}_${announcementId}`, updatedAt)
   } catch (e) {}
+}
+
+// signInWithOAuth only builds an address and leaves the page, so a provider that is switched
+// off in the project would show the learner a raw JSON error on supabase.co. Ask first.
+// Returns true, false, or null when the answer could not be read (then just try).
+export async function googleSignInEnabled() {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 4000)
+  try {
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY }, signal: controller.signal })
+    if (!response.ok) return null
+    const settings = await response.json()
+    return typeof settings?.external?.google === 'boolean' ? settings.external.google : null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
 }

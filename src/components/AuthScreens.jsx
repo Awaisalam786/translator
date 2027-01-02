@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { AlertCircle, CheckCircle2, Check, Copy } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Check, Copy, Loader2 } from 'lucide-react'
 import Brand from './Brand'
 import Meaning, { loadUrduFont } from './Meaning'
 import DemoBackdrop from './DemoBackdrop'
@@ -83,7 +83,7 @@ const COPY = {
 
 export function SignInScreen({
   mode, onModeChange, busy, errorMsg, successMsg, email, setEmail, password, setPassword,
-  fullName, setFullName, phone, setPhone, onGoogle, onSubmit
+  fullName, setFullName, phone, setPhone, onGoogle, googleBusy, onSubmit
 }) {
   const copy = COPY[mode]
 
@@ -116,11 +116,11 @@ export function SignInScreen({
 
           {mode !== 'forgot' && (
             <>
-              <button type="button" className="btn btn-block" onClick={onGoogle}>
-                <GoogleMark />
-                Continue with Google
+              <button type="button" className="btn-google" onClick={onGoogle} disabled={googleBusy} aria-busy={googleBusy}>
+                {googleBusy ? <Loader2 size={20} className="spin" aria-hidden="true" /> : <GoogleMark />}
+                <span>{googleBusy ? 'Opening Google…' : mode === 'signup' ? 'Sign up with Google' : 'Continue with Google'}</span>
               </button>
-              <p className="auth-or"><span>or use your email</span></p>
+              <p className="auth-or" role="separator"><span>or</span></p>
             </>
           )}
 

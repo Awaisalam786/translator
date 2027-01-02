@@ -264,6 +264,42 @@ button:disabled { cursor: not-allowed; }
 .btn-small { min-height: var(--tap); padding: var(--s2) 14px; }
 .btn-block { width: 100%; }
 
+.btn-google {
+  --google-bg: #ffffff;
+  --google-line: #dadce0;
+  --google-ink: #1f1f1f;
+  --google-hover: #f8f9fa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--google-line);
+  border-radius: var(--r-control);
+  background: var(--google-bg);
+  color: var(--google-ink);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: var(--fw-medium);
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn-google svg { flex: none; }
+.btn-google:disabled { opacity: 1; cursor: progress; }
+.btn-google[aria-busy='true'] { background: var(--google-hover); }
+:root[data-theme='dark'] .btn-google {
+  --google-bg: var(--page);
+  --google-line: var(--line-strong);
+  --google-ink: var(--ink);
+  --google-hover: var(--fill);
+}
+@media (hover: hover) {
+  .btn-google:hover:not(:disabled) { background: var(--google-hover); }
+}
+
 .icon-btn {
   display: inline-flex;
   align-items: center;

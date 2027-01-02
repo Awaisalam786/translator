@@ -1,7 +1,7 @@
 import React, { createContext, useState, useEffect, useRef } from 'react'
 import { Loader2 } from 'lucide-react'
 import { fetchPaymentSettings, fetchTrialEnabled } from '../services/licenseService'
-import { supabase } from '../services/announcementService'
+import { supabase, authReturn, googleSignInEnabled } from '../services/announcementService'
 import { SignInScreen, NewPasswordScreen, PaymentScreen } from './AuthScreens'
 
 
@@ -30,8 +30,9 @@ export default function StudentAuthGate({ children }) {
   const [signupFullName, setSignupFullName] = useState('')
   const [signupPhone, setSignupPhone] = useState('')
   const [formSent, setFormSent] = useState(false) // keeps the form on screen while it is being checked
-  const [errorMsg, setErrorMsg] = useState('')
+  const [errorMsg, setErrorMsg] = useState(() => (authReturn.error ? 'Google sign-in did not finish. Try again, or use your email and password.' : ''))
   const [successMsg, setSuccessMsg] = useState('')
+  const [googleBusy, setGoogleBusy] = useState(false)
 
   // Access State
   const [trialDaysLeft, setTrialDaysLeft] = useState(3)
@@ -102,11 +103,27 @@ export default function StudentAuthGate({ children }) {
     return false
   }
 
+  // After the return from Google, remove the token or error from the address bar
+  // (a reset-password link is left alone: the recovery screen still needs it)
+  const cleanAuthUrl = () => {
+    const { hash, search, pathname } = window.location
+    if (hash.includes('type=recovery')) return
+    const dirty = /access_token=|refresh_token=|provider_token=|error=|error_description=/.test(hash)
+      || /[?&](code|error|error_code|error_description)=/.test(search)
+    // Supabase leaves a lone "#" behind after it reads the hash
+    if (dirty || window.location.href.endsWith('#')) window.history.replaceState(null, '', pathname)
+  }
+
   useEffect(() => {
+    if (authReturn.error) cleanAuthUrl()
+    // Someone who leaves Google with the back button must not stay on "Opening Google…"
+    const reset = (e) => { if (e.persisted) setGoogleBusy(false) }
+    window.addEventListener('pageshow', reset)
     // Check initial auth session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
       if (session?.user) {
+        if (authReturn.hasSession) cleanAuthUrl()
         verifyUserTrialAndAccess(session.user)
       } else {
         setLoading(false)
@@ -117,6 +134,7 @@ export default function StudentAuthGate({ children }) {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') setChoosingPassword(true)
+      if (event === 'SIGNED_IN' && session) cleanAuthUrl()
       setSession(session)
       if (session?.user) {
         verifyUserTrialAndAccess(session.user)
@@ -129,7 +147,7 @@ export default function StudentAuthGate({ children }) {
       }
     })
 
-    return () => subscription.unsubscribe()
+    return () => { subscription.unsubscribe(); window.removeEventListener('pageshow', reset) }
   }, [])
 
   // Verify 3-Day Trial & License Status
@@ -261,16 +279,31 @@ export default function StudentAuthGate({ children }) {
     }
   }
 
-  // Handle Google OAuth Sign In
+  // Handle Google OAuth Sign In. On success the browser leaves for Google, so the busy state stays on.
   const handleGoogleSignIn = async () => {
+    if (googleBusy) return
     setErrorMsg('')
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: window.location.origin
-      }
-    })
-    if (error) setErrorMsg(error.message)
+    setSuccessMsg('')
+    setGoogleBusy(true)
+    try {
+      if (await googleSignInEnabled() === false) throw new Error('Unsupported provider: provider is not enabled')
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+          queryParams: { prompt: 'select_account' }
+        }
+      })
+      if (error) throw error
+    } catch (e) {
+      const text = String(e?.message || '')
+      setErrorMsg(/not enabled|unsupported provider/i.test(text)
+        ? 'Google sign-in is not available yet. Use your email and password.'
+        : /fetch|network/i.test(text)
+          ? 'No connection. Check your internet and try again.'
+          : 'Google sign-in could not start. Try again, or use your email and password.')
+      setGoogleBusy(false)
+    }
   }
 
   // Handle Password Reset
@@ -382,6 +415,7 @@ export default function StudentAuthGate({ children }) {
         fullName={signupFullName} setFullName={setSignupFullName}
         phone={signupPhone} setPhone={setSignupPhone}
         onGoogle={handleGoogleSignIn}
+        googleBusy={googleBusy}
         onSubmit={{ login: handleLogin, signup: handleSignUp, forgot: handleForgot }[authMode]}
       />
     )
