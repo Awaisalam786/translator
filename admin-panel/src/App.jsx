@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import {
   BarChart2, Check, Copy, CreditCard, Key, Languages, LogOut, Megaphone, MoreHorizontal,
-  RefreshCw, Settings, Trash2, Users
+  RefreshCw, Settings, Trash2, Users, WifiOff
 } from 'lucide-react'
 
 import Brand from './Brand'
@@ -21,7 +21,7 @@ import {
   fetchSupabaseAnnouncementBar, updateSupabaseAnnouncementBar,
   fetchSupabaseProfiles, deleteUserAccount,
   fetchWordLookups, isSupabaseAdmin, fetchWordsForExport,
-  supabaseAdminLogin, supabaseAdminLogout, getSupabaseUser
+  supabaseAdminLogin, supabaseAdminLogout, getSupabaseUserState
 } from './services/supabaseService'
 
 // The first four are always in the phone's bottom bar, the rest are under "More"
@@ -130,7 +130,8 @@ export default function App() {
 
   const checkSession = async () => {
     setAuth('checking')
-    const user = await getSupabaseUser()
+    const { user, offline, expired } = await getSupabaseUserState()
+    if (expired) setAuthError('Your sign-in ended. Please sign in again.')
     try {
       if (user && await isSupabaseAdmin()) {
         setCurrentUser(user)
@@ -142,7 +143,7 @@ export default function App() {
       setAuth('offline')
       return
     }
-    setAuth(!user && hasSavedSession() ? 'offline' : 'out')
+    setAuth(!user && offline && hasSavedSession() ? 'offline' : 'out')
   }
 
   const fetchAllData = async () => {
@@ -342,10 +343,16 @@ export default function App() {
   if (auth === 'offline') {
     return (
       <main className="login login-note">
-        <Brand suffix="admin" />
-        <h1>No connection</h1>
-        <p>You are still signed in, but the server did not answer. Check your internet.</p>
-        <button type="button" className="btn btn-primary" onClick={checkSession}>Try again</button>
+        <div className="note-card">
+          <Brand suffix="admin" />
+          <span className="note-icon" aria-hidden="true"><WifiOff size={28} /></span>
+          <h1>No connection</h1>
+          <p>You are still signed in, but the server did not answer. Check your internet or mobile data, then try again.</p>
+          <div className="note-actions">
+            <button type="button" className="btn btn-primary" onClick={checkSession}>Try again</button>
+            <button type="button" className="btn" onClick={async () => { await supabaseAdminLogout(); setAuth('out') }}>Sign in again</button>
+          </div>
+        </div>
       </main>
     )
   }

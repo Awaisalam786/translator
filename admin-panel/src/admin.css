@@ -326,3 +326,11 @@ textarea.input { field-sizing: content; min-height: 5.5rem; max-height: 50vh; }
 .figures > div { border-top: 4px solid var(--ink); background: var(--page); }
 .figures > div:nth-child(3n + 2) { border-top-color: var(--brand); }
 .figures > div:nth-child(3n + 3) { border-top-color: var(--gold); background: linear-gradient(180deg, #FFFDF2, var(--page)); }
+
+/* "No connection" screen: a card with the flag stripe, an icon and two clear ways out */
+.note-card { position: relative; justify-self: center; width: 100%; max-width: 420px; display: grid; justify-items: center; gap: var(--s3); padding: clamp(24px, 8vw, 40px) clamp(16px, 6vw, 32px); border-radius: 24px; background: var(--page); box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(32, 33, 36, .08); overflow: hidden; }
+.note-card::before { content: ''; position: absolute; top: 0; right: 0; left: 0; height: 5px; background: var(--flag); }
+.note-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(180deg, #FFF8DB, #FEF3C7); box-shadow: 0 0 0 1px #F6E3A1; color: var(--ink); }
+.note-card h1 { margin: 0; }
+.note-actions { display: grid; gap: var(--s2); width: 100%; max-width: 280px; margin-top: var(--s2); }
+.note-actions .btn { width: 100%; }

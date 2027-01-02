@@ -55,6 +55,25 @@ export async function getSupabaseUser() {
   }
 }
 
+// Tells a dead connection apart from a dead session. A lost connection keeps the
+// saved login; a rejected or expired login is cleared so the sign-in form can open.
+export async function getSupabaseUserState() {
+  try {
+    const { data, error } = await supabase.auth.getUser()
+    if (data?.user) return { user: data.user, offline: false, expired: false }
+    if (error) {
+      const message = String(error.message || '')
+      const network = error.name === 'AuthRetryableFetchError' || error.status === 0 || error.status >= 500 || /fetch|network|timeout/i.test(message)
+      if (network) return { user: null, offline: true, expired: false }
+      try { await supabase.auth.signOut({ scope: 'local' }) } catch {}
+      return { user: null, offline: false, expired: true }
+    }
+    return { user: null, offline: false, expired: false }
+  } catch {
+    return { user: null, offline: true, expired: false }
+  }
+}
+
 // ── Delete User via Secure Supabase Edge Function ──────────────────────────────
 export async function deleteUserAccount(userId) {
   try {
