@@ -41,8 +41,12 @@ export async function supabaseAdminLogin(email, password) {
 }
 
 export async function supabaseAdminLogout() {
+  // Offline, signOut can hang on retries: remove the saved login by hand first so the sign-in form sticks
   try {
-    await supabase.auth.signOut()
+    Object.keys(localStorage).filter(key => /^sb-.*-auth-token/.test(key)).forEach(key => localStorage.removeItem(key))
+  } catch {}
+  try {
+    await Promise.race([supabase.auth.signOut({ scope: 'local' }), new Promise(resolve => setTimeout(resolve, 1500))])
   } catch (e) {}
 }
 
@@ -59,7 +63,9 @@ export async function getSupabaseUser() {
 // saved login; a rejected or expired login is cleared so the sign-in form can open.
 export async function getSupabaseUserState() {
   try {
-    const { data, error } = await supabase.auth.getUser()
+    // Supabase retries a dead connection for a long time: give up waiting after a few seconds
+    const waited = new Promise(resolve => setTimeout(() => resolve({ data: null, error: { name: 'AuthRetryableFetchError', message: 'timeout' } }), 6000))
+    const { data, error } = await Promise.race([supabase.auth.getUser(), waited])
     if (data?.user) return { user: data.user, offline: false, expired: false }
     if (error) {
       const message = String(error.message || '')
