@@ -4,6 +4,7 @@ import Meaning from './Meaning'
 import { meaningOf } from '../utils/mcq'
 import { readQuizLog, weekSummary } from '../utils/quizLog'
 import { MAX_BOX, STRONG_FROM, readBoxes, strongSummary } from '../utils/wordBoxes'
+import { GamePanel } from './GameBits'
 import Cover from './BookCover'
 import { isFinished, openedBooks, pageOf, percentOf } from '../utils/bookProgress'
 
@@ -71,6 +72,7 @@ export default function StatsView({ books, savedWords, onPractise }) {
 
       <section className="card" aria-labelledby="quiz-week-title">
         <h2 id="quiz-week-title">This week</h2>
+        <GamePanel savedWords={savedWords} />
         {total > 0 && <p className="week-strong"><strong>{strong} of {total}</strong> saved {total === 1 ? 'word is' : 'words are'} strong (box {STRONG_FROM} or {MAX_BOX}).</p>}
         {quiz.answered === 0 ? (
           <div className="week-empty">
@@ -79,7 +81,7 @@ export default function StatsView({ books, savedWords, onPractise }) {
           </div>
         ) : (
           <>
-            <p className="soft small">The last 7 days on this device, 10 points for each correct answer.</p>
+            <p className="soft small">The last 7 days on this device. Each correct answer earns 10 points, more with a combo.</p>
             <div className="stats stats-home">
               <StatTile icon={ListChecks} value={quiz.answered} label="Quizzes answered" />
               <StatTile icon={Percent} value={`${quiz.percent}%`} label="Success rate" />

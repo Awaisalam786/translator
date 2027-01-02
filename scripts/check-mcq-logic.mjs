@@ -1,6 +1,12 @@
 // Run: node scripts/check-mcq-logic.mjs  (no test framework needed)
 import assert from 'node:assert/strict'
 import { buildRound, pickDistractors, clashes, quizPool, languagePair, languageName, meaningOf } from '../src/utils/mcq.js'
+import {
+  answerPoints, comboMultiplier, levelInfo, levelStart, dayNumber, currentStreak, longestStreak, perfectRounds,
+  earnedBadges, totalsOf, BADGES, mergeBadges, goalProgress, weekAnswers, strongCount
+} from '../src/utils/game.js'
+import { pointsOf, weekSummary } from '../src/utils/quizLog.js'
+import { cycleTargets } from '../src/utils/mcq.js'
 import { applyAnswer, nextBox, isDue, pickSmart, strongSummary, dueCount, BOX_DAYS } from '../src/utils/wordBoxes.js'
 
 const w = (word, translation, t = 'en') => ({ word, translation, sourceLang: 'de', targetLang: t })
@@ -100,5 +106,138 @@ ok('Smart practice: a word answered wrong and later right is not "wrong"', () =>
 })
 ok('strong count uses only saved words', () => {
   assert.deepEqual(strongSummary({ a: 3, b: 4, c: 2, gone: 4 }, [w('a', 'x'), w('B', 'y'), w('c', 'z'), w('d', 'q')]), { strong: 2, total: 4 })
+})
+
+
+// ── Game layer ──────────────────────────────────────────────────────────────
+// Times are built from local calendar fields, so the checks hold in any time zone (run with TZ=... too)
+const at = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min).toISOString()
+const ans = (when, correct = true, extra = {}) => ({ word: 'a', correct, at: when, mode: 'mcq', ...extra })
+
+ok('combo: x1 for the first 3 right in a row, x2 from the 4th, x3 from the 7th', () => {
+  assert.deepEqual([0, 1, 2, 3, 5, 6, 9].map(comboMultiplier), [1, 1, 1, 2, 2, 3, 3])
+  let run = 0, pts = 0, seq = []
+  for (let i = 0; i < 10; i++) { const p = answerPoints(true, run); seq.push(p); pts += p; run++ }
+  assert.deepEqual(seq, [10, 10, 10, 20, 20, 20, 30, 30, 30, 30])
+  assert.equal(pts, 210)
+})
+ok('points: wrong answers earn 0 and reset the run', () => {
+  assert.equal(answerPoints(false, 8), 0)
+  assert.equal(answerPoints(true, 0), 10)
+})
+ok('log entries without pts are worth 10 when right (older entries, typing quiz)', () => {
+  assert.equal(pointsOf({ correct: true }), 10); assert.equal(pointsOf({ correct: false }), 0)
+  assert.equal(pointsOf({ correct: true, pts: 30 }), 30); assert.equal(pointsOf({ correct: true, pts: 9999 }), 30)
+  assert.equal(pointsOf({ correct: true, pts: -5 }), 0)
+})
+ok('total points come from the log plus the archive of trimmed entries', () => {
+  const log = [ans(at(2027, 1, 1), true, { pts: 20 }), ans(at(2027, 1, 1), false, { pts: 0 }), ans(at(2027, 1, 1), true)]
+  assert.deepEqual(totalsOf(log), { points: 30, correct: 2 })
+  assert.deepEqual(totalsOf(log, { points: 500, correct: 60 }), { points: 530, correct: 62 })
+})
+ok('levels: level n starts at 50*n*(n-1) points', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(levelStart), [0, 100, 300, 600, 1000, 1500])
+  const at = (p) => levelInfo(p).level
+  assert.deepEqual([0, 99, 100, 299, 300, 599, 600, 999, 1000, 1499, 1500].map(at), [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6])
+  const l = levelInfo(340)
+  assert.deepEqual([l.level, l.into, l.need, l.left, l.percent], [3, 40, 300, 260, 13])
+  assert.equal(levelInfo(-5).level, 1); assert.equal(levelInfo(NaN).level, 1)
+  // each level needs 100 more points than the one before
+  for (let n = 1; n < 20; n++) assert.equal((levelStart(n + 2) - levelStart(n + 1)) - (levelStart(n + 1) - levelStart(n)), 100)
+})
+ok('streak: consecutive local days, alive through today until the day ends', () => {
+  const now = new Date(2027, 0, 10, 15, 0)
+  const log = [at(2027, 1, 7), at(2027, 1, 8, 23, 59), at(2027, 1, 9, 0, 1)].map(t => ans(t))
+  assert.deepEqual(currentStreak(log, now), { days: 3, practisedToday: false }) // today not yet answered
+  assert.deepEqual(currentStreak([...log, ans(at(2027, 1, 10, 0, 0))], now), { days: 4, practisedToday: true })
+  assert.deepEqual(currentStreak([], now), { days: 0, practisedToday: false })
+})
+ok('streak: a gap of one full day breaks it; several answers on a day count once', () => {
+  const now = new Date(2027, 0, 10, 9, 0)
+  const log = [at(2027, 1, 5), at(2027, 1, 6), at(2027, 1, 6, 20), at(2027, 1, 8), at(2027, 1, 9), at(2027, 1, 10)].map(t => ans(t))
+  assert.equal(currentStreak(log, now).days, 3)
+  assert.equal(longestStreak(log), 3)
+  assert.equal(currentStreak([ans(at(2027, 1, 7))], now).days, 0) // last practised 3 days ago
+  assert.equal(currentStreak([ans(at(2027, 1, 8))], now).days, 0) // 2 days ago: yesterday is a gap
+  assert.equal(currentStreak([ans(at(2027, 1, 9))], now).days, 1) // yesterday only: still alive
+})
+ok('streak: midnight edges use local days, not UTC', () => {
+  const now = new Date(2027, 0, 10, 0, 5)
+  const log = [ans(at(2027, 1, 9, 23, 59)), ans(at(2027, 1, 10, 0, 1))]
+  assert.equal(dayNumber(new Date(2027, 0, 10, 0, 0)) - dayNumber(new Date(2027, 0, 9, 23, 59)), 1)
+  assert.deepEqual(currentStreak(log, now), { days: 2, practisedToday: true })
+  assert.equal(longestStreak([ans(at(2027, 1, 9, 23, 59)), ans(at(2027, 1, 11, 0, 1))]), 1)
+})
+ok('streak: clock changes (23 and 25 hour days) do not break or double a streak', () => {
+  for (const [y, m, d] of [[2027, 3, 13], [2027, 3, 27], [2027, 10, 30], [2027, 11, 6], [2027, 4, 3], [2027, 9, 25]]) {
+    const log = [0, 1, 2, 3].flatMap(i => [ans(at(y, m, d + i, 0, 30)), ans(at(y, m, d + i, 23, 30))])
+    assert.equal(longestStreak(log), 4, `${y}-${m}-${d}`)
+    assert.equal(currentStreak(log, new Date(y, m - 1, d + 3, 23, 59)).days, 4)
+    assert.equal(currentStreak(log, new Date(y, m - 1, d + 4, 0, 1)).days, 4) // next morning: still alive
+    assert.equal(currentStreak(log, new Date(y, m - 1, d + 5, 0, 1)).days, 0)
+  }
+})
+ok('streak: bad dates in the log are ignored', () => {
+  assert.equal(currentStreak([{ word: 'a', correct: true, at: 'nope' }], new Date()).days, 0)
+})
+ok('perfect round: 10 of 10 right in one round; near misses and short rounds do not count', () => {
+  const round = (id, n, wrongAt = -1, mode = 'mcq') => Array.from({ length: n }, (_, i) => ans(at(2027, 1, 1), i !== wrongAt, { round: id, mode }))
+  assert.equal(perfectRounds(round('a', 10)), 1)
+  assert.equal(perfectRounds(round('a', 10, 3)), 0)
+  assert.equal(perfectRounds(round('a', 9)), 0)
+  assert.equal(perfectRounds([...round('a', 10), ...round('b', 10), ...round('c', 6)]), 2)
+  assert.equal(perfectRounds(round('a', 12, -1, 'challenge')), 0) // a challenge needs all 20
+  assert.equal(perfectRounds(round('a', 20, -1, 'challenge')), 1)
+  assert.equal(perfectRounds([ans(at(2027, 1, 1))]), 0) // no round id: not a round
+})
+ok('badges: first quiz, perfect, 5 and 7 day streak, 25 strong words, 100 correct', () => {
+  assert.deepEqual(BADGES.map(b => b.id), ['first', 'perfect', 'streak5', 'streak7', 'strong25', 'correct100'])
+  assert.deepEqual(earnedBadges([], {}), [])
+  assert.deepEqual(earnedBadges([ans(at(2027, 1, 1))], {}), ['first'])
+  const days = (n) => Array.from({ length: n }, (_, i) => ans(at(2027, 1, 1 + i)))
+  assert.deepEqual(earnedBadges(days(4), {}), ['first'])
+  assert.deepEqual(earnedBadges(days(5), {}), ['first', 'streak5'])
+  assert.deepEqual(earnedBadges(days(7), {}), ['first', 'streak5', 'streak7'])
+  assert.ok(!earnedBadges([ans(at(2027, 1, 1)), ans(at(2027, 1, 2)), ans(at(2027, 1, 4)), ans(at(2027, 1, 5)), ans(at(2027, 1, 6)), ans(at(2027, 1, 8)), ans(at(2027, 1, 9)), ans(at(2027, 1, 10))], {}).includes('streak5'))
+  const many = Array.from({ length: 100 }, () => ans(at(2027, 1, 1)))
+  assert.ok(earnedBadges(many, {}).includes('correct100'))
+  assert.ok(!earnedBadges(many.slice(1), {}).includes('correct100'))
+  assert.ok(earnedBadges(many.slice(60), {}, { archive: { points: 0, correct: 60 } }).includes('correct100')) // trimmed answers still count
+  assert.ok(!earnedBadges([ans(at(2027, 1, 1), false)], {}).includes('correct100'))
+  assert.ok(earnedBadges(round10(), {}).includes('perfect'))
+  const boxes = {}; for (let i = 0; i < 25; i++) boxes['w' + i] = i % 2 ? 3 : 4
+  assert.ok(earnedBadges([], boxes).includes('strong25'))
+  boxes.w0 = 2
+  assert.ok(!earnedBadges([], boxes).includes('strong25'))
+  const saved = Array.from({ length: 25 }, (_, i) => w('w' + i, 'm' + i))
+  const all4 = Object.fromEntries(saved.map(x => [x.word, 4]))
+  assert.equal(strongCount(all4, saved), 25); assert.equal(strongCount(all4, saved.slice(1)), 24) // deleted words do not count
+  function round10() { return Array.from({ length: 10 }, () => ans(at(2027, 1, 1), true, { round: 'r' })) }
+})
+ok('badges stay earned once earned (stored ids are merged)', () => {
+  assert.deepEqual(mergeBadges(['first'], ['strong25', 'bogus']), ['first', 'strong25'])
+})
+ok('weekly goal counts real answers in the last 7 local days', () => {
+  const now = new Date(2027, 0, 10, 12)
+  const log = [ans(at(2027, 1, 3, 23, 59)), ans(at(2027, 1, 4, 0, 0)), ans(at(2027, 1, 10)), ans(at(2027, 1, 10), false)]
+  assert.equal(weekAnswers(log, now), 3) // Jan 4 to Jan 10 is 7 days
+  assert.equal(weekSummary(log, [], now).answered, 3)
+  assert.deepEqual(goalProgress(3, 25), { answered: 3, goal: 25, percent: 12, done: false })
+  assert.equal(goalProgress(60, 50).percent, 100); assert.ok(goalProgress(50, 50).done)
+  assert.ok(!goalProgress(5, null).done)
+})
+ok('week points add up the stored points', () => {
+  const now = new Date(2027, 0, 10, 12)
+  assert.equal(weekSummary([ans(at(2027, 1, 10), true, { pts: 30 }), ans(at(2027, 1, 10)), ans(at(2027, 1, 10), false)], [], now).points, 40)
+})
+ok('challenge rounds cycle the words without asking the same word twice in a row', () => {
+  const pool = ['a', 'b', 'c'].map(x => w(x, x + 'm'))
+  for (let i = 0; i < 100; i++) {
+    const t = cycleTargets(pool, 20)
+    assert.equal(t.length, 20)
+    for (let j = 1; j < t.length; j++) assert.notEqual(t[j], t[j - 1])
+  }
+  assert.equal(cycleTargets([w('a', 'b')], 3).length, 3)
+  assert.equal(cycleTargets([], 5).length, 0)
 })
 console.log(`${n} checks passed`)

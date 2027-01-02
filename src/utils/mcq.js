@@ -133,3 +133,15 @@ export function readChoice(key, allowed, fallback) {
 export function writeChoice(key, value) {
   try { localStorage.setItem(key, value) } catch { /* blocked: the choice just is not remembered */ }
 }
+
+// Challenge rounds can be longer than the word list: go through the words in a new random order as often
+// as needed, and never ask the same word twice in a row.
+export function cycleTargets(pool, size) {
+  const out = []
+  while (out.length < size && pool.length) {
+    let block = shuffle(pool)
+    if (pool.length > 1 && out.length && block[0] === out[out.length - 1]) block = [...block.slice(1), block[0]]
+    out.push(...block)
+  }
+  return out.slice(0, size)
+}
